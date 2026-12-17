@@ -1,0 +1,5 @@
+{
+  "name": "Metropolis.Benchmarks",
+  "references": ["Unity.Burst", "Unity.Collections", "Unity.Entities", "Unity.Mathematics"],
+  "allowUnsafeCode": true
+}

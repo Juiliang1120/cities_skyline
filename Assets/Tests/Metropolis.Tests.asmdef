@@ -1,0 +1,6 @@
+{
+  "name": "Metropolis.Tests",
+  "references": ["Metropolis.Benchmarks"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "includePlatforms": ["Editor"]
+}

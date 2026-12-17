@@ -1,0 +1,10 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement class="panel">
+        <ui:Label text="METROPOLIS   /   00" class="brand"/>
+        <ui:Label name="title" class="title"/>
+        <ui:Label name="state" class="state"/>
+        <ui:Label name="case" class="data"/>
+        <ui:Label name="metrics" class="data"/>
+        <ui:Label name="location" class="foot"/>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metropolis • 效能測試</title>
+<style>
+@font-face{font-family:Overpass;src:url(../Assets/Resources/Fonts/Overpass.ttf)}
+@font-face{font-family:Mono;src:url(../Assets/Resources/Fonts/OverpassMono.ttf)}
+@font-face{font-family:TC;src:url(../Assets/Resources/Fonts/NotoSansTC.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#111820;color:#f2f5f7;font:16px Overpass,TC}
+main{width:min(1100px,94%);margin:4vh auto}
+header,nav,.meta{display:flex;align-items:center;flex-wrap:wrap;gap:16px}
+header{padding-bottom:16px;border-bottom:1px solid #344351;color:#78afc8;letter-spacing:2px}
+header b{margin-left:auto;color:#65c99a;font:14px Mono,TC;letter-spacing:0}
+h1{font:28px Overpass,TC;margin:24px 0 4px}
+p,.meta,footer{color:#a4b1be;font-size:14px;line-height:1.6}
+nav{gap:6px;margin:24px 0 16px}
+button{font:15px Overpass,TC;background:#1c2630;border:1px solid #364958;color:#cdd9e2;padding:8px 14px;border-radius:4px;cursor:pointer}
+button:hover{border-color:#78afc8}button[aria-pressed=true]{background:#78afc8;color:#111820}
+section{background:#1c2630;padding:20px;border-top:2px solid #78afc8}
+h2{font:18px Overpass,TC;margin:0 0 14px}
+.row{display:grid;grid-template-columns:120px 1fr 110px;align-items:center;gap:12px;font:14px Mono,TC;margin-top:14px}
+.row span:last-child{text-align:right}
+.track{background:#263340}.fill{height:12px;background:#78afc8}
+.table{overflow:auto}
+table{font:14px Mono,TC;width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}
+td,th{padding:14px 8px;border-bottom:1px solid #30404f}
+th{color:#a4b1be;font:13px Overpass,TC}
+td:first-child,th:first-child{text-align:left}footer{margin:20px 0}
+@media(max-width:580px){main{margin:16px auto}section{padding:12px}.row{grid-template-columns:86px 1fr 80px;gap:6px;font-size:12px}header{font-size:13px}header b{margin-left:0}button{padding:7px 10px}}
+@media(max-width:760px){
+table,tbody{display:block}thead{display:none}
+tr{display:grid;grid-template-columns:repeat(3,1fr);padding:12px 0;border-bottom:1px solid #344351;gap:10px 4px}
+td{display:block;padding:0;border:none;text-align:left;font-size:13px}
+td:first-child{grid-column:span 2;color:#78afc8;font-size:16px}
+td:nth-child(2){text-align:right}td:nth-child(2):after{content:" ticks"}
+td:nth-child(n+3):before{content:attr(data-key);display:block;color:#a4b1be;font:12px Overpass,TC}
+}
+</style>
+<main>
+<header><svg width="34" height="28" viewBox="0 0 34 28" fill="none" stroke="currentColor" stroke-width="4"><path d="M3 26V4L17 18L31 4V26M10 26V20L17 26L24 20V26"/></svg> METROPOLIS　/　00 <b>✓　已驗證 · A-CLR</b></header>
+<h1>模擬核心效能</h1>
+<div id="meta" class="meta"></div>
+<nav aria-label="測試規模"></nav>
+<section><h2>平均每 Tick 耗時　/　ms</h2><div id="chart"></div></section>
+<div class="table"><table>
+<thead><tr><th>工作負載</th><th>Ticks</th><th>中位數 ms</th><th>P95 ms</th><th>P99 ms</th><th>筆 / 秒</th><th>RSS MiB</th><th>配置 B</th></tr></thead>
+<tbody></tbody></table></div>
+<footer id="note"></footer>
+</main>
+<script>
+const runs=/*DATA*/;
+const labels={Position:'位置更新',Velocity:'速度更新',Following:'跟車距離',Grid:'網格查詢',Route:'尋路'};
+const options=[1000,10000,100000,1000000,'尋路','持續負載'];
+const fmt=n=>n.toLocaleString('en-US');
+const $=s=>document.querySelector(s);
+function show(key){
+ const run=runs[Number(key===1000000)];
+ const rows=run.rows.filter(r=>key==='尋路'?r.nodes:key==='持續負載'?r.workload==='Grid'&&r.count===100000:!r.nodes&&r.count===key&&r.window==='short');
+ const max=Math.max(...rows.map(r=>r.meanMs));
+ const name=r=>r.nodes?fmt(r.nodes)+' × '+r.count:key==='持續負載'?(r.window==='short'?'短測':'持續測試'):labels[r.workload];
+ $('#meta').textContent=[run.cpu.split(' 80-')[0],run.platform,run.runtime,run.build,'單執行緒'].join('　/　');
+ $('#chart').innerHTML=rows.map(r=>'<div class="row"><span>'+name(r)+'</span><div class="track"><div class="fill" style="width:'+100*r.meanMs/max+'%"></div></div><span>'+r.meanMs.toFixed(4)+'</span></div>').join('');
+ $('tbody').innerHTML=rows.map(r=>'<tr>'+[name(r),r.ticks,...[r.medianMs,r.p95Ms,r.p99Ms].map(x=>x.toFixed(4)),fmt(Math.round(r.unitsPerSecond)),(r.workingSetBytes/1048576).toFixed(1),r.threadAllocatedBytes].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+ const heads=[...document.querySelectorAll('th')];
+ document.querySelectorAll('td').forEach(c=>c.dataset.key=heads[c.cellIndex].textContent);
+ $('#note').textContent=(key==='尋路'?'節點數 × 請求數。':key==='持續負載'?'10 萬筆網格查詢，持續約 3 秒。':key===1000000?'第二輪壓力測試。':'第一輪短測。')+'暖機 '+run.warmup+' 次。RSS 為程序記憶體，配置量只計量測執行緒。此為雲端合成測試，尚未驗證 Unity 或 Apple M4。';
+ [...document.querySelectorAll('button')].forEach((b,i)=>b.setAttribute('aria-pressed',options[i]===key));
+}
+for(const key of options){
+ const b=document.createElement('button');
+ b.textContent=fmt(key);b.onclick=()=>show(key);$('nav').append(b);
+}
+show(100000);
+</script>
+</html>

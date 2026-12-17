@@ -1,0 +1,12 @@
+.panel {
+    flex-grow: 1;
+    background-color: #111820;
+    color: #F2F5F7;
+    padding: 5%;
+    justify-content: center;
+}
+.brand { color: #78AFC8; font-size: 18px; letter-spacing: 2px; }
+.title { font-size: 30px; margin-bottom: 20px; }
+.state { color: #65C99A; font-size: 20px; }
+.data { font-size: 18px; margin-top: 12px; white-space: normal; }
+.foot { color: #A4B1BE; font-size: 14px; margin-top: 24px; white-space: normal; }
