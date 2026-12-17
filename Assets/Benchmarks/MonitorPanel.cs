@@ -85,7 +85,7 @@ namespace Metropolis
                     catch (Exception e)
                     {
                         status.text = tc ? "驗證失敗" : "Failed";
-                        status.style.color = new Color32(228,119,119,255);
+                        status.AddToClassList("failed");
                         Debug.LogException(e);
                         yield break;
                     }
