@@ -72,8 +72,9 @@ public static class BenchmarkSetup
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX)
             throw new InvalidOperationException("Switch the active build target to macOS first.");
         Prepare();
-        Directory.CreateDirectory("Builds");
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, "Builds/Metropolis.app",
+        const string outputFolder = "Builds/macOS";
+        Directory.CreateDirectory(outputFolder);
+        var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, outputFolder + "/Metropolis.app",
             BuildTarget.StandaloneOSX, BuildOptions.None);
         if (report.summary.result != BuildResult.Succeeded)
             throw new InvalidOperationException(report.summary.result.ToString());

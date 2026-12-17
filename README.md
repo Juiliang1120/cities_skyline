@@ -23,6 +23,6 @@ bash tools/cloud.sh run runs/stress --stress
 2. 用 Hub 開啟本專案根目錄。等待 Unity Package Manager 完成解析，檢查 Console、相依版本及產生的 Packages/packages-lock.json。若解析失敗保留錯誤，勿自行升版。確認 Burst Compilation 開啟，啟用 Jobs 安全檢查及 Native Leak Detection。
 3. 在 Test Runner 執行 EditMode 的 Metropolis.Tests，預期五個模式均通過。用 Burst Inspector 查 Serial、ParallelBurst、Chunks 的編譯輸出，並用 Profiler Timeline 檢查工作執行緒、同步、配置和編譯事件。另做關閉 Burst 的負向檢查，B、D、E 應回報失敗，再開回 Burst。
 4. 在 Build Profiles 選擇 macOS、Apple Silicon，執行 Metropolis → Prepare Benchmark。此步驟會產生 Assets/Phase00 下的 URP、Panel 和 Benchmark.unity，設定 Metal。檢查 Graphics 與 Quality 的管線和實際架構。開啟該場景後按 Play。每次執行均在畫面所示的 Application.persistentDataPath/Benchmarks 子目錄輸出兩個檔案。確認完成 85 筆且 Console 無錯誤。
-5. 執行 Metropolis → Build Mac Benchmark。用 `file Builds/Metropolis.app/Contents/MacOS/*` 及 `lipo -archs` 檢查主執行檔為 arm64，再在 M4 原生啟動並確認 Metal、記憶體、功耗、長時間熱壓力及介面。分開保存 Editor 與非 Development Player 結果。對每一份完整匯出執行 `python3 tools/compare.py 路徑/baseline.json > comparison.csv`。完成後審查 Unity 產生的設定、鎖檔及 .meta，另建本機 checkpoint。
+5. 執行 Metropolis → Build Mac Benchmark。用 `file Builds/macOS/Metropolis.app/Contents/MacOS/*` 及 `lipo -archs` 檢查主執行檔為 arm64，再在 M4 原生啟動並確認 Metal、記憶體、功耗、長時間熱壓力及介面。分開保存 Editor 與非 Development Player 結果。對每一份完整匯出執行 `python3 tools/compare.py 路徑/baseline.json > comparison.csv`。完成後審查 Unity 產生的設定、鎖檔及 .meta，另建本機 checkpoint。
 
 詳見 [測試定義](docs/BENCHMARKS.md)、[限制](docs/KNOWN_ISSUES.md) 和 [架構](docs/ARCHITECTURE.md)。
