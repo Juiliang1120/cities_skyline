@@ -73,6 +73,8 @@ static class Program
         }
         if (test)
         {
+            TimelineTests.Run();
+            SoakTests.Run();
             if (checkedCases < 16) throw new Exception("Incomplete suite");
             foreach (float bad in new[] { float.NaN, float.PositiveInfinity, 1f })
             {

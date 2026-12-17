@@ -5,6 +5,9 @@ using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
+#if UNITY_EDITOR
+using Unity.Jobs.LowLevel.Unsafe;
+#endif
 
 namespace Metropolis
 {
@@ -178,11 +181,80 @@ namespace Metropolis
                 Oracle.Check(data.Scenario.Work, i, expected[i], data.Output[i]);
         }
 
+#if UNITY_EDITOR
+        // A separate dispatch records ownership without adding instrumentation to
+        // normal benchmarks. Each parallel index or unfiltered chunk owns one slot.
+        struct Assignment
+        {
+            public int Thread, Items;
+        }
+
+        [BurstCompile(CompileSynchronously = true)]
+        struct TraceParallel : IJobParallelFor
+        {
+            public ParallelBurst Job;
+            [WriteOnly] public NativeArray<Assignment> Owners;
+            public void Execute(int i)
+            {
+                Job.Execute(i);
+                Owners[i] = new Assignment { Thread = JobsUtility.ThreadIndex, Items = 1 };
+            }
+        }
+
+        [BurstCompile(CompileSynchronously = true)]
+        struct TraceChunks : IJobChunk
+        {
+            public Chunks Job;
+            [WriteOnly] public NativeArray<Assignment> Owners;
+            public void Execute(in ArchetypeChunk chunk, int index, bool useEnabledMask, in v128 mask)
+            {
+                Job.Execute(in chunk, index, useEnabledMask, in mask);
+                Owners[index] = new Assignment { Thread = JobsUtility.ThreadIndex, Items = chunk.Count };
+            }
+        }
+
+        public int[] TraceDistribution()
+        {
+            if (mode != Mode.BurstJobs && mode != Mode.EcsChunks)
+                throw new InvalidOperationException("Only parallel Burst trials support tracing");
+            int n = mode == Mode.BurstJobs ? data.Scenario.Count : query.CalculateChunkCount();
+            using var owners = new NativeArray<Assignment>(n, Allocator.TempJob);
+            if (mode == Mode.BurstJobs)
+                new TraceParallel { Job = new ParallelBurst { Data = data }, Owners = owners }
+                    .Schedule(n, 64).Complete();
+            else
+                new TraceChunks {
+                    Job = new Chunks {
+                        Handle = world.EntityManager.GetComponentTypeHandle<Entry>(false),
+                        Scenario = data.Scenario, Source = data.Source
+                    }, Owners = owners
+                }.ScheduleParallel(query, default).Complete();
+
+            var counts = new int[JobsUtility.ThreadIndexCount];
+            int total = 0;
+            foreach (var owner in owners)
+            {
+                if (owner.Items <= 0) throw new InvalidOperationException("Missing assignment");
+                counts[owner.Thread] += owner.Items;
+                total += owner.Items;
+            }
+            if (total != data.Scenario.Count) throw new InvalidOperationException("Incomplete distribution");
+            return counts;
+        }
+#endif
+
+        public bool ResourcesReleased => !data.Source.IsCreated && !data.Output.IsCreated &&
+            !ownsQuery && (world == null || !world.IsCreated);
+
         public void Dispose()
         {
             if (world != null && world.IsCreated)
             {
-                if (ownsQuery) query.Dispose();
+                if (ownsQuery)
+                {
+                    query.Dispose();
+                    ownsQuery = false;
+                }
                 world.Dispose();
             }
             if (data.Output.IsCreated) data.Output.Dispose();

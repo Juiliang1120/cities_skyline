@@ -4,4 +4,4 @@
 
 [1280 × 800](screenshots/cloud-1280.png) · [390 × 844，整頁擷取](screenshots/cloud-390.png)
 
-Unity Visual Review Pending。上述圖片只呈現離線報表。待 Editor、Player 實際檢查雙語、Retina、縮放、文字裁切及量測期間面板可讀性。
+已檢視使用者提供的 M4 英文 Editor 面板完成畫面。新增測試介面尚未實機檢視。待 Editor、Player 實際檢查雙語、Retina、縮放、文字裁切及量測期間面板可讀性。

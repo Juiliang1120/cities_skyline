@@ -5,11 +5,11 @@
 |模式|執行方式|狀態|
 |---|---|---|
 |A-CLR|.NET 8 單執行緒、managed 陣列|雲端已執行|
-|A|Unity managed 主執行緒、NativeArray|待測|
-|B|Burst IJob.Run 同步單執行緒|待測|
-|C|無 Burst 的 IJobParallelFor，batch 64|待測|
-|D|Burst IJobParallelFor，batch 64|待測|
-|E|Burst IJobChunk，獨立 ECS World|待測|
+|A|Unity managed 主執行緒、NativeArray|M4 初始 85 筆已涵蓋|
+|B|Burst IJob.Run 同步單執行緒|M4 初始 85 筆已涵蓋|
+|C|無 Burst 的 IJobParallelFor，batch 64|M4 初始 85 筆已涵蓋|
+|D|Burst IJobParallelFor，batch 64|M4 初始 85 筆已涵蓋|
+|E|Burst IJobChunk，獨立 ECS World|M4 初始 85 筆已涵蓋|
 
 僅在相同 Unity 執行檔與條件下取平均時間比值。A/B 含同步 job 包裝成本，C/D 比較平行工作是否編譯，A/C 及 B/D 包括排程與同步成本。E 單列。切勿混入 CLR、不同機器、Editor 或不同 Player 結果。
 

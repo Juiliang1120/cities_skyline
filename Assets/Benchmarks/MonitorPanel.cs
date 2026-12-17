@@ -29,6 +29,55 @@ namespace Metropolis
     [RequireComponent(typeof(UIDocument))]
     public sealed class MonitorPanel : MonoBehaviour
     {
+#if METROPOLIS_SOAK && !UNITY_EDITOR
+        PlayerSoak soak;
+
+        void OnDisable() => soak?.Dispose();
+
+        IEnumerator RunSoak(bool tc, Label title, Label status, Label current, Label metrics, Label location)
+        {
+            title.text = tc ? "持續運算測試" : "Sustained simulation test";
+            status.text = tc ? "執行中" : "Running";
+            while (true)
+            {
+                try
+                {
+                    if (soak == null)
+                    {
+                        soak = new PlayerSoak();
+                        location.text = soak.PathName;
+                    }
+                    soak.Step();
+                    current.text = soak.Progress;
+                    metrics.text = soak.Details;
+                }
+                catch (Exception e)
+                {
+                    status.text = tc ? "測試已停止" : "Stopped";
+                    status.AddToClassList("failed");
+                    metrics.text = e.Message;
+                    Debug.LogException(e);
+                    break;
+                }
+                if (soak.Done)
+                {
+                    status.text = tc ? "測試完成" : "Complete";
+                    break;
+                }
+                yield return null;
+            }
+            if (soak != null)
+            {
+                soak.Dispose();
+                try
+                {
+                    System.Diagnostics.Process.Start("/usr/bin/open", "-R \"" + soak.PathName + "\"")?.Dispose();
+                }
+                catch (Exception e) { Debug.LogWarning(e.Message); }
+            }
+        }
+#endif
+
         IEnumerator Start()
         {
             var root = GetComponent<UIDocument>().rootVisualElement;
@@ -47,6 +96,9 @@ namespace Metropolis
                 label.style.unityFont = label.ClassListContains("data") ? mono :
                     label.ClassListContains("brand") ? latin : local;
             }
+#if METROPOLIS_SOAK && !UNITY_EDITOR
+            yield return RunSoak(tc, root.Q<Label>("title"), status, current, metrics, location);
+#else
             root.Q<Label>("title").text = tc ? "模擬效能測試" : "Simulation benchmark";
             status.text = tc ? "執行中" : "Running";
             var report = new UnityReport();
@@ -94,6 +146,7 @@ namespace Metropolis
             status.text = tc ? "測試完成" : "Complete";
             current.text = $"{report.rows.Count} / 85";
             Debug.Log("Benchmark complete " + dir);
+#endif
         }
     }
 }

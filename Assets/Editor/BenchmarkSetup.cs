@@ -17,6 +17,9 @@ public static class BenchmarkSetup
     const string PrepareMenu = "Metropolis/Prepare Benchmark";
     const string BuildMenu = "Metropolis/Build Mac Benchmark";
 
+    const string SoakMenu = "Metropolis/Run Mac Soak (15 min)";
+
+    [MenuItem(SoakMenu, true)]
     [MenuItem(PrepareMenu, true)]
     [MenuItem(BuildMenu, true)]
     static bool InEditMode() => !EditorApplication.isPlayingOrWillChangePlaymode;
@@ -109,15 +112,25 @@ public static class BenchmarkSetup
     }
 
     [MenuItem(BuildMenu)]
-    public static void Build()
+    public static void Build() => BuildMac(false);
+
+    [MenuItem(SoakMenu)]
+    static void Soak() => BuildMac(true);
+
+    static void BuildMac(bool soak)
     {
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX)
             throw new InvalidOperationException("Switch the active build target to macOS first.");
         if (!TryPrepare()) return;
         const string outputFolder = "Builds/macOS";
         Directory.CreateDirectory(outputFolder);
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, outputFolder + "/Metropolis.app",
-            BuildTarget.StandaloneOSX, BuildOptions.None);
+        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+            scenes = new[] { ScenePath },
+            locationPathName = outputFolder + (soak ? "/MetropolisSoak.app" : "/Metropolis.app"),
+            target = BuildTarget.StandaloneOSX,
+            options = soak ? BuildOptions.AutoRunPlayer : BuildOptions.None,
+            extraScriptingDefines = soak ? new[] { "METROPOLIS_SOAK" } : Array.Empty<string>()
+        });
         if (report.summary.result != BuildResult.Succeeded)
             throw new InvalidOperationException(report.summary.result.ToString());
     }
