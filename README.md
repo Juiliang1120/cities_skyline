@@ -19,7 +19,7 @@ bash tools/cloud.sh run runs/stress --stress
 
 ## M4 上的 Unity 驗收程序（尚未執行）
 
-1. 透過 [Unity Hub](https://unity.com/download) 與 [版本封存](https://unity.com/releases/editor/archive) 安裝 Apple Silicon 版 6000.0.62f1、對應 Mac Build Support（使用 IL2CPP 時包含其模組）並啟用合法授權。從 App Store 安裝 Xcode，啟動完成元件安裝，用 `xcodebuild -version`、`xcrun --find clang`、`uname -m` 確認工具及 arm64。Instruments 和 Metal Debugger 隨 Xcode 提供。
+1. 透過 [Unity Hub](https://unity.com/download) 與 [版本封存](https://unity.com/releases/editor/archive) 安裝 Apple Silicon 版 6000.0.85f2、對應 Mac Build Support（使用 IL2CPP 時包含其模組）並啟用合法授權。從 App Store 安裝 Xcode，啟動完成元件安裝，用 `xcodebuild -version`、`xcrun --find clang`、`uname -m` 確認工具及 arm64。Instruments 和 Metal Debugger 隨 Xcode 提供。
 2. 用 Hub 開啟本專案根目錄。等待 Unity Package Manager 完成解析，檢查 Console、相依版本及產生的 Packages/packages-lock.json。若解析失敗保留錯誤，勿自行升版。確認 Burst Compilation 開啟，啟用 Jobs 安全檢查及 Native Leak Detection。
 3. 在 Test Runner 執行 EditMode 的 Metropolis.Tests，預期五個模式均通過。用 Burst Inspector 查 Serial、ParallelBurst、Chunks 的編譯輸出，並用 Profiler Timeline 檢查工作執行緒、同步、配置和編譯事件。另做關閉 Burst 的負向檢查，B、D、E 應回報失敗，再開回 Burst。
 4. 在 Build Profiles 選擇 macOS、Apple Silicon，執行 Metropolis → Prepare Benchmark。此步驟會產生 Assets/Phase00 下的 URP、Panel 和 Benchmark.unity，設定 Metal。檢查 Graphics 與 Quality 的管線和實際架構。開啟該場景後按 Play。每次執行均在畫面所示的 Application.persistentDataPath/Benchmarks 子目錄輸出兩個檔案。確認完成 85 筆且 Console 無錯誤。
