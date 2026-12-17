@@ -14,10 +14,51 @@ public static class BenchmarkSetup
 {
     const string Folder = "Assets/Phase00";
     const string ScenePath = Folder + "/Benchmark.unity";
+    const string PrepareMenu = "Metropolis/Prepare Benchmark";
+    const string BuildMenu = "Metropolis/Build Mac Benchmark";
 
-    [MenuItem("Metropolis/Prepare Benchmark")]
+    [MenuItem(PrepareMenu, true)]
+    [MenuItem(BuildMenu, true)]
+    static bool InEditMode() => !EditorApplication.isPlayingOrWillChangePlaymode;
+
+    [MenuItem(PrepareMenu)]
     public static void Prepare()
     {
+        if (!TryPrepare()) return;
+        EditorGUIUtility.PingObject(AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath));
+        Debug.Log($"Open {ScenePath} and press Play to run the benchmark.");
+    }
+
+    static bool TryPrepare()
+    {
+        if (!InEditMode())
+        {
+            Debug.LogWarning("Stop Play Mode before preparing the benchmark.");
+            return false;
+        }
+
+        // Additive creation requires a saved scene, even for a pristine Untitled scene.
+        if (!File.Exists(ScenePath))
+        {
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var openScene = SceneManager.GetSceneAt(i);
+                if (!string.IsNullOrEmpty(openScene.path)) continue;
+                if (Application.isBatchMode)
+                    throw new InvalidOperationException("Open a saved scene before preparing the benchmark in batch mode.");
+                string path = EditorUtility.SaveFilePanelInProject(
+                    "Save Untitled before preparing the benchmark", "Starter", "unity",
+                    "Save your current scene separately from the generated Benchmark scene.");
+                if (string.IsNullOrEmpty(path)) return false;
+                if (string.Equals(path, ScenePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    Debug.LogWarning("Benchmark.unity is reserved. Save the current scene as Assets/Starter.unity.");
+                    return false;
+                }
+                if (!EditorSceneManager.SaveScene(openScene, path)) return false;
+            }
+        }
+
         if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets", "Phase00");
         var renderer = Asset<UniversalRendererData>("Renderer", () => ScriptableObject.CreateInstance<UniversalRendererData>());
         var pipeline = Asset("Pipeline", () => UniversalRenderPipelineAsset.Create(renderer));
@@ -32,7 +73,7 @@ public static class BenchmarkSetup
         panel.match = .5f;
         EditorUtility.SetDirty(panel);
         AssetDatabase.SaveAssets();
-        if (File.Exists(ScenePath)) return;
+        if (File.Exists(ScenePath)) return true;
         var previous = SceneManager.GetActiveScene();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
         try
@@ -53,6 +94,7 @@ public static class BenchmarkSetup
             SceneManager.SetActiveScene(previous);
             EditorSceneManager.CloseScene(scene, true);
         }
+        return true;
     }
 
     static T Asset<T>(string name, Func<T> create) where T : UnityEngine.Object
@@ -66,12 +108,12 @@ public static class BenchmarkSetup
         return asset;
     }
 
-    [MenuItem("Metropolis/Build Mac Benchmark")]
+    [MenuItem(BuildMenu)]
     public static void Build()
     {
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX)
             throw new InvalidOperationException("Switch the active build target to macOS first.");
-        Prepare();
+        if (!TryPrepare()) return;
         const string outputFolder = "Builds/macOS";
         Directory.CreateDirectory(outputFolder);
         var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, outputFolder + "/Metropolis.app",
