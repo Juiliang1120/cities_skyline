@@ -1,6 +1,14 @@
 # 變更紀錄
 
-## Phase 00 · 尚未驗收
+## Phase 01 · 待 M4 驗收
+
+- 新增青嶼灣與字體展示場景、Mac 建置選單、30 Hz 固定時鐘、分頻與不規則輸入測試。
+- 新增地形、森林、水面、等高線、相機與地點檢視。加入 Input System 1.11.2，保留舊版輸入相容性。
+- 加入繁英 HUD、字重、調整介面與效能面板，文件見 [Phase 01](docs/phases/01.md)。
+
+## Phase 00 · 有條件通過
+
+- M4 技術驗收 10/10，雙語及 Retina 視覺審查待補。[最終報告](docs/phases/Phase00-acceptance.pdf)
 
 - 建立 Unity 6 專案初始設定、五種測試模式、UI Toolkit 監控與 Editor 場景生成工具。
 - 加入共用 C# 工作負載、獨立數值參考、雲端 CLI、CSV、JSON 與可切換的離線結果比較。

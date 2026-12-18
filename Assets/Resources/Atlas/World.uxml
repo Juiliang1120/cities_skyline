@@ -1,0 +1,88 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:VisualElement name="world">
+    <ui:VisualElement name="surface" class="fill" />
+    <ui:VisualElement name="bar" class="row panel">
+      <ui:VisualElement name="mark" />
+      <ui:Label name="place" class="heading" />
+      <ui:VisualElement class="rule" />
+      <ui:Label name="mode" class="accent" />
+      <ui:Label text="2.048 × 2.048 km" class="number muted" />
+      <ui:VisualElement class="grow" />
+      <ui:Button name="stats" />
+      <ui:Button name="type" />
+      <ui:Button name="language" class="number" />
+      <ui:Button name="options" />
+    </ui:VisualElement>
+    <ui:VisualElement name="layers" class="row panel">
+      <ui:Button name="lines" />
+      <ui:Button name="home" />
+      <ui:Button name="map" />
+    </ui:VisualElement>
+    <ui:VisualElement name="perf" class="panel">
+      <ui:Label name="perfTitle" class="caption accent" />
+      <ui:Label name="numbers" class="debug" />
+    </ui:VisualElement>
+    <ui:VisualElement name="inspector" class="panel">
+      <ui:VisualElement class="row">
+        <ui:Label name="selection" class="heading grow" />
+        <ui:Button name="clear" class="number square" text="×"/>
+      </ui:VisualElement>
+      <ui:Label name="coord" class="number spaced"/>
+      <ui:VisualElement class="row">
+        <ui:Label name="elevation" class="muted grow"/>
+        <ui:Label name="height" class="number heading"/>
+      </ui:VisualElement>
+      <ui:Button name="focus" class="spaced"/>
+    </ui:VisualElement>
+    <ui:VisualElement name="mini" class="panel">
+      <ui:VisualElement name="overview">
+        <ui:VisualElement name="cursor"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="row">
+        <ui:Label text="N" class="accent number" />
+        <ui:Label name="bearing" class="grow number" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="hint" class="panel">
+      <ui:Label name="instructions" class="caption"/>
+    </ui:VisualElement>
+    <ui:VisualElement name="playback" class="row panel">
+      <ui:VisualElement name="calendar">
+        <ui:Label name="date" class="caption muted"/>
+        <ui:Label name="time" class="number heading"/>
+      </ui:VisualElement>
+      <ui:Button name="pause" class="square" />
+      <ui:Button name="normal" text="1×" class="number square"/>
+      <ui:Button name="fast" text="2×" class="number square"/>
+      <ui:Button name="max" text="4×" class="number square"/>
+    </ui:VisualElement>
+    <ui:VisualElement name="shade" class="fill">
+      <ui:VisualElement name="sheet" class="panel">
+        <ui:VisualElement class="row">
+          <ui:Label name="sheetTitle" class="title grow"/>
+          <ui:Button name="close" class="number square" text="×"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="preferences">
+          <ui:VisualElement class="row setting">
+            <ui:Label name="scaleLabel" class="grow"/>
+            <ui:Button name="smaller" text="−" class="number square"/>
+            <ui:Label name="scaleValue" class="number level"/>
+            <ui:Button name="larger" text="+" class="number square"/>
+          </ui:VisualElement>
+          <ui:VisualElement class="row setting">
+            <ui:Label name="senseLabel" class="grow"/>
+            <ui:Button name="slower" text="−" class="number square"/>
+            <ui:Label name="senseValue" class="number level"/>
+            <ui:Button name="faster" text="+" class="number square"/>
+          </ui:VisualElement>
+          <ui:VisualElement class="row setting">
+            <ui:Label name="motionLabel" class="grow"/>
+            <ui:Button name="motion"/>
+          </ui:VisualElement>
+          <ui:Label name="keys" class="multiline spaced muted"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="specimen"/>
+      </ui:VisualElement>
+    </ui:VisualElement>
+  </ui:VisualElement>
+</ui:UXML>

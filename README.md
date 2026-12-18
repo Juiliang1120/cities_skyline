@@ -1,6 +1,6 @@
 # Project Metropolis
 
-原創城市模擬專案，目前只實作 Phase 00 的基準工具。請先讀[開發規範](AGENTS.md)與[專案狀態](docs/PROJECT_STATUS.md)。
+原創城市模擬專案，目前開發 Phase 01 的世界與模擬基礎。請先讀[開發規範](AGENTS.md)與[專案狀態](docs/PROJECT_STATUS.md)。
 
 ## 各階段驗收報告
 
@@ -8,11 +8,20 @@
 |---|---|---|---|
 | [Phase 00 最終驗收報告 PDF](docs/phases/Phase00-acceptance.pdf) | 2026-12-18 | 有條件通過，技術測試 10/10，視覺審查待補 | [環境與效能基準](docs/phases/00.md) |
 
+## Phase 01 · 青嶼灣
+
+1. 先儲存變更並關閉 Unity。GitHub Desktop 選 `cities_skyline` 的 `main`，按 **Fetch origin → Pull origin**。從同一個資料夾用 Unity 6.0（6000.0.85f2）開啟。首次解析 Input System 若要求啟用並重開 Editor，選 Yes。
+2. 在 Mac 螢幕頂端選 **Metropolis → Phase 01 → Open World**，或雙擊 `Assets/Metropolis/Scenes/JadeInlet.unity`。確認左側是 JadeInlet，按 **▶ Play**，切到 **Game**。攝影機與地形在播放時才建立。不需再按 Prepare Benchmark。
+3. 拖曳平移、Option 拖曳旋轉、捲動縮放。點地面或水面再按 F 定位，空白鍵暫停，P 看效能，T 看字體，R 重設視角。切換場景前先停止播放。
+4. **Window → General → Test Runner → EditMode** 執行 `Metropolis.Foundation.Tests` 的 14 項測試。用 **Export Results** 匯出 XML。另可 Run All，連同 Phase 00 應有 24 項。
+5. 獨立版請選 **Metropolis → Phase 01 → Build Mac World**，輸出到 `Builds/macOS/MetropolisWorld.app`。詳見[完整操作、測試紀錄與待驗收清單](docs/phases/01.md)。
+
 ## Linux 雲端
 
 在 /workspace/cities_skyline 執行下列命令。雲端設定使用工作區內的 .NET SDK 8.0.428，無需常駐服務。
 
 ```bash
+DOTNET_TieredCompilation=0 /workspace/.dotnet/dotnet run -c Release --project tools/Foundation
 bash tools/cloud.sh test
 bash tools/cloud.sh run runs/verification
 bash tools/cloud.sh test --stress
@@ -23,7 +32,7 @@ bash tools/cloud.sh run runs/stress --stress
 
 [離線報表](results/dashboard.html) 讀取內嵌結果並依相對路徑載入 Assets 字體。用一般瀏覽器從專案內開啟。若檔案網址受管理政策限制，請看 [桌面截圖](docs/screenshots/cloud-1280.png)。`python3 tools/report.py` 會驗證 results 與 results/stress 的 CSV 和 JSON 並重建 HTML。
 
-## M4 上的 Unity 驗收程序
+## Phase 00 · M4 上的 Unity 驗收程序
 
 已完成兩輪長測的 M4 只需執行一次 [Edit Mode 十項驗收](docs/PHASE00_CHECKS.md#edit-mode)，匯出 XML。
 

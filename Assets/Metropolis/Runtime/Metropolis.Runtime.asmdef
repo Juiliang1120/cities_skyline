@@ -1,0 +1,4 @@
+{
+  "name": "Metropolis.Runtime",
+  "references": ["Metropolis.Core", "Unity.InputSystem"]
+}

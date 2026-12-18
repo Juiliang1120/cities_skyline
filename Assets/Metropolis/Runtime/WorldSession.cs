@@ -1,0 +1,158 @@
+using System;
+using UnityEngine;
+using UnityEngine.Profiling;
+using UnityEngine.UIElements;
+
+namespace Metropolis.Foundation
+{
+    [DisallowMultipleComponent]
+    public sealed class WorldSession : MonoBehaviour
+    {
+        [SerializeField] bool typography = false;
+        readonly SimulationClock clock = new SimulationClock();
+        readonly TickScheduler scheduler = new TickScheduler();
+        GameObject rig;
+        PanelSettings panel;
+        Landscape land;
+        RegionMap region;
+        SurveyCamera orbit;
+        AtlasHud ui;
+        Vector3? selection;
+        long previous, sampleTime, sampleTick;
+        int frames, priorFrameRate;
+        readonly FrameTimes history = new FrameTimes();
+        long stepCost;
+        bool lines;
+        Action<string> command;
+
+        static long Now => (long)(Time.realtimeSinceStartupAsDouble * 1000000);
+
+        void OnEnable()
+        {
+            try
+            {
+                priorFrameRate = Application.targetFrameRate;
+                Application.targetFrameRate = 60;
+                selection = null;
+                lines = false;
+                frames = 0;
+                stepCost = 0;
+                history.Clear();
+                rig = new GameObject("Survey rig");
+                rig.transform.SetParent(transform,false);
+                rig.SetActive(false);
+                region = new RegionMap();
+                land = new Landscape(transform,region);
+                orbit = new SurveyCamera(rig.AddComponent<Camera>(),region);
+                panel = ScriptableObject.CreateInstance<PanelSettings>();
+                panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("Atlas/Runtime");
+                panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+                var document = rig.AddComponent<UIDocument>();
+                document.panelSettings = panel;
+                rig.SetActive(true);
+                command = Command;
+                ui = new AtlasHud(document,orbit,land.Overview,command,Select);
+                clock.Stepped += scheduler.Dispatch;
+                if (typography) ui.Modal("type");
+                ui.Buttons(clock,lines);
+                ui.Refresh(clock,string.Empty);
+                previous = sampleTime = Now;
+                sampleTick = clock.Tick;
+            }
+            catch
+            {
+                enabled = false;
+                throw;
+            }
+        }
+
+        void Select(Vector2 uv)
+        {
+            if (!orbit.Pick(uv,out var point)) { Command("clear"); return; }
+            point.y = region.Height(point.x,point.z);
+            selection = point;
+            land.Select(point);
+            ui.Selection(point);
+        }
+
+        void Command(string id)
+        {
+            if (id == "escape")
+                id = ui.IsModal ? "close" : ui.Hidden ? "hide" : "clear";
+            if (ui.IsModal && id != "close" && id != "type" && id != "motion" &&
+                id != "larger" && id != "smaller" && id != "faster" && id != "slower") return;
+            switch (id)
+            {
+                case "pause": clock.TogglePause(); break;
+                case "normal": clock.SetSpeed(1); break;
+                case "fast": clock.SetSpeed(2); break;
+                case "max": clock.SetSpeed(4); break;
+                case "lines": lines = !lines; land.Contours(lines); break;
+                case "home": orbit.Reset(); break;
+                case "focus":
+                    if (selection.HasValue) orbit.Focus(selection.Value.x,selection.Value.z);
+                    break;
+                case "clear": selection = null; land.Deselect(); ui.Selection(null); break;
+                default: ui.Handle(id); break;
+            }
+            ui.Buttons(clock,lines);
+        }
+
+        void Update()
+        {
+            long now = Now;
+            long elapsed = Math.Max(0,now-previous);
+            previous = now;
+            history.Record(elapsed);
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            clock.Advance(elapsed);
+            stepCost += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+            land.Animate(clock.RenderSeconds);
+            ui.Resize();
+            float dt = Mathf.Min(.1f,elapsed*.000001f);
+            if (Application.isFocused) orbit.KeyboardInput(dt,command,ui.IsModal);
+            orbit.Move(dt);
+            frames++;
+            if (now-sampleTime < 250000) return;
+            double seconds = (now-sampleTime)*.000001;
+            string stats = string.Empty;
+            if (ui.Stats && !ui.Hidden)
+            {
+                history.Percentiles(out var p95,out var p99);
+                var steps = clock.Tick-sampleTick;
+                string cost = steps == 0 ? "--" :
+                    (1e6*stepCost/System.Diagnostics.Stopwatch.Frequency/steps).ToString("F2");
+                stats = $"FPS {frames/seconds,5:F1}   Frame {1000*seconds/frames,5:F1} ms\n" +
+                    $"P95 {p95:F1}   P99 {p99:F1} ms\n" +
+                    $"Clock {cost} us/tick\n" +
+                    $"Tick {clock.Tick}   {(clock.Tick-sampleTick)/seconds:F1} Hz\n" +
+                    $"Backlog {clock.Backlog}   Speed { (clock.Paused ? 0 : clock.Speed)}x\n" +
+                    $"Unity {Profiler.GetTotalAllocatedMemoryLong()/1048576d:F1} MiB\n" +
+                    $"Trees {land.Trees:N0}   Tiles {RegionMap.Cells/RegionMap.Tile * (RegionMap.Cells/RegionMap.Tile)}";
+            }
+            ui.Refresh(clock,stats);
+            frames = 0;
+            stepCost = 0;
+            sampleTime = now;
+            sampleTick = clock.Tick;
+        }
+
+        void OnApplicationFocus(bool focus)
+        {
+            if (!focus) ui?.CancelDrag();
+        }
+
+        void OnDisable()
+        {
+            Application.targetFrameRate = priorFrameRate;
+            clock.Stepped -= scheduler.Dispatch;
+            if (rig) { rig.SetActive(false); Destroy(rig); }
+            if (panel) Destroy(panel);
+            land?.Dispose();
+            land = null;
+            region = null;
+            ui = null;
+            orbit = null;
+        }
+    }
+}

@@ -1,0 +1,112 @@
+#world {
+    --ink: #111820;
+    --surface: rgba(22, 33, 43, 0.95);
+    --raised: #263340;
+    --edge: #435462;
+    --text: #f2f5f7;
+    --muted: #b7c6d1;
+    --accent: #8acae4;
+    --success: #65c99a;
+    --warning: #e6b96a;
+    --error: #e47777;
+    --gap: 4px;
+    --pad: 8px;
+    --inset: 16px;
+    --radius: 6px;
+    --line: 1px;
+    --icon: 20px;
+    --hover-time: 100ms;
+    --easing: ease-out;
+    --display: 36px;
+    --h1: 28px;
+    --h2: 22px;
+    --h3: 17px;
+    --body: 15px;
+    --toolbar: 14px;
+    --caption: 13px;
+    --debug: 13px;
+    --kpi: 26px;
+    --road: 15px;
+    --district: 20px;
+    flex-grow: 1;
+    color: var(--text);
+    font-size: var(--body);
+}
+.fill { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.panel {
+    position: absolute;
+    padding: var(--gap);
+    background-color: var(--surface);
+    border-radius: var(--radius);
+    border-width: var(--line);
+    border-color: var(--edge);
+}
+.row { flex-direction: row; align-items: center; }
+.grow { flex-grow: 1; }
+Label { margin: 0; padding: 0; }
+#world Button {
+    -unity-font-style: normal;
+    font-size: var(--toolbar);
+    color: var(--text);
+    background-image: none;
+    background-color: var(--raised);
+    border-width: var(--line);
+    border-color: var(--raised);
+    border-radius: var(--gap);
+    margin: 2px;
+    padding: 0 12px;
+    height: 36px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    transition-property: background-color, border-color;
+    transition-duration: var(--hover-time);
+    transition-timing-function: var(--easing);
+}
+#world Button:hover { background-color: #344c60; border-color: var(--accent); }
+#world Button:focus { border-color: var(--warning); }
+#world Button:active { background-color: #40647c; }
+#world Button.chosen { background-color: var(--accent); border-color: var(--accent); color: var(--ink); }
+#world Button:disabled { opacity: .48; }
+#world.reduced Button { transition-duration: 0ms; }
+#world .square { width: 40px; padding: 0; font-size: var(--h3); }
+#world .accent { color: var(--accent); }
+#world .muted { color: var(--muted); }
+#world .heading { font-size: var(--h3); }
+#world .title { font-size: var(--h2); }
+#world .caption { font-size: var(--caption); }
+#world .debug { font-size: var(--debug); white-space: normal; }
+#world .spaced { margin-top: 12px; }
+#world .multiline { white-space: normal; }
+#bar { top: var(--inset); left: var(--inset); right: var(--inset); }
+#mark { margin: 0 12px; width: 32px; height: 24px; }
+#mode { margin-right: 12px; }
+.rule { background-color: var(--edge); width: 1px; height: 20px; margin: 0 16px; }
+#layers { left: var(--inset); top: 76px; }
+#perf { top: 136px; left: var(--inset); width: 276px; padding: 12px; }
+#numbers { margin-top: var(--pad); }
+#inspector { right: var(--inset); top: 76px; width: 252px; padding: 12px; }
+#coord { margin-bottom: 12px; }
+#mini { bottom: var(--inset); left: var(--inset); padding: var(--pad); }
+#overview { width: 152px; height: 152px; margin-bottom: var(--gap); overflow: hidden; }
+#cursor { position: absolute; width: 12px; height: 12px; border-radius: 6px; border-width: 2px; border-color: #172731; background-color: #fff3c5; }
+#bearing { -unity-text-align: middle-right; font-size: var(--caption); }
+#playback { bottom: var(--inset); right: var(--inset); }
+#calendar { width: 96px; margin-left: 12px; }
+#hint { bottom: var(--inset); align-self: center; padding: var(--pad) 12px; }
+#shade { align-items: center; justify-content: center; background-color: rgba(7,16,26,.48); }
+#sheet { position: relative; width: 608px; padding: 20px; background-color: var(--ink); }
+.setting { height: 56px; border-bottom-color: var(--edge); border-bottom-width: var(--line); }
+#world .level { width: 72px; -unity-text-align: middle-center; }
+#specimen { margin-top: var(--pad); }
+.sample { border-top-width: 1px; border-top-color: var(--edge); min-height: 36px; padding: 3px 0; }
+#world .legend { width: 184px; color: var(--muted); font-size: var(--caption); }
+#world .display { font-size: var(--display); }
+#world .h1 { font-size: var(--h1); }
+#world .h2 { font-size: var(--h2); }
+#world .h3 { font-size: var(--h3); }
+#world .body { font-size: var(--body); }
+#world .toolbar { font-size: var(--toolbar); }
+#world .kpi { font-size: var(--kpi); }
+#world .road { font-size: var(--road); }
+#world .district { font-size: var(--district); }

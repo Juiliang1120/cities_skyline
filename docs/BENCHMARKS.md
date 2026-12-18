@@ -28,3 +28,7 @@
 scheduleMs 為排程呼叫附近的時間，joinMs 含 Complete 等待與主執行緒協作，兩者都在總時間內，不能直接相減求核心耗時。無排程記 0。Unity Profiler 實測編譯及純工作時間待補。threadAllocatedBytes 僅統計計時迴圈的呼叫執行緒。workingSetBytes 為程序 RSS 快照，nativeBytes 在 CLI 為 -1，Unity 使用 Profiler 全域已配置記憶體，無法單獨代表容器。CPU 為程序 CPU 時間除以牆鐘時間，100% 表示一核心，短測受時鐘粒度影響可為零或超過 100%。
 
 第一輪 results/baseline.* 共 17 筆，第二輪 results/stress/baseline.* 共 21 筆。每份 JSON 包含機器時鐘 UTC、CPU、OS、runtime、種子及計時頻率。使用 Release、TieredCompilation=0、SDK 8.0.428、單執行緒。KVM 共用主機未綁核，未控制其他租戶、頻率和功耗。短時資料只供定位，決策前應以 M4 獨立 Player 多次長測。
+
+## Phase 01 · 核心量測
+
+Linux x64、.NET 8 Release，DOTNET_TieredCompilation=0。依 README 執行 tools/Foundation。10,000 次不規則更新後，連續 1,000,000 次 Advance(16667) 含回呼，兩次觀察為 9.065、15.674 ms，呼叫執行緒皆為 0 B 受控配置。首次建立 RegionMap 高度陣列分別為 57.743、80.788 ms。兩次數值僅供觀察波動，不含 Unity 網格、植被、UI、GPU、Mac 或城市負載。實機量測流程見 [UI 效能](UI_PERFORMANCE.md)。

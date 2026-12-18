@@ -1,0 +1,145 @@
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using Key = UnityEngine.InputSystem.Key;
+using Keyboard = UnityEngine.InputSystem.Keyboard;
+#else
+using Key = UnityEngine.KeyCode;
+#endif
+
+namespace Metropolis.Foundation
+{
+    internal sealed class SurveyCamera
+    {
+        readonly Camera camera;
+        readonly RegionMap map;
+        Vector2 center, target;
+        float range, yaw, pitch, targetRange, targetYaw, targetPitch;
+        public bool ReducedMotion;
+        public float Sensitivity = 1;
+        public Vector2 Center => center;
+        public float Heading => yaw;
+        public float Distance => range;
+
+        public SurveyCamera(Camera view, RegionMap region)
+        {
+            camera = view;
+            map = region;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color32(194,217,222,255);
+            camera.fieldOfView = 46;
+            camera.nearClipPlane = 1;
+            camera.farClipPlane = 6800;
+            Reset();
+            Move(1, true);
+        }
+
+        public void Reset()
+        {
+            target = new Vector2(-35, -85);
+            targetYaw = 18;
+            targetPitch = 48;
+            targetRange = 1040;
+        }
+
+        public void Focus(float x, float z)
+        {
+            target = new Vector2(RegionMap.Bound(x), RegionMap.Bound(z));
+        }
+
+        public void Zoom(float delta)
+        {
+            targetRange = Mathf.Clamp(targetRange * Mathf.Exp(Mathf.Clamp(delta*Sensitivity,-.8f,.8f)), 65, 1710);
+        }
+
+        void Pan(float right, float forward)
+        {
+            float a = yaw * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            Focus(target.x + c*right + s*forward, target.y - s*right + c*forward);
+        }
+
+        public void Drag(Vector2 delta, float panelHeight, bool orbit)
+        {
+            if (orbit)
+            {
+                targetYaw += delta.x*.27f*Sensitivity;
+                targetPitch = Mathf.Clamp(targetPitch - delta.y*.22f*Sensitivity, 24, 83);
+            }
+            else
+            {
+                float meters = .85f*range*Sensitivity/Mathf.Max(1,panelHeight);
+                Pan(-delta.x*meters,delta.y*meters/Mathf.Sin(pitch*Mathf.Deg2Rad));
+            }
+        }
+
+        public void Move(float dt, bool immediate = false)
+        {
+            if (immediate || ReducedMotion)
+            {
+                center = target; yaw = targetYaw; pitch = targetPitch; range = targetRange;
+            }
+            else
+            {
+                float f = 1 - Mathf.Exp(-14*dt);
+                center = Vector2.Lerp(center,target,f);
+                yaw = Mathf.LerpAngle(yaw,targetYaw,f);
+                pitch = Mathf.Lerp(pitch,targetPitch,f);
+                range = Mathf.Lerp(range,targetRange,f);
+            }
+            var pivot = new Vector3(center.x,map.Surface(center.x,center.y),center.y);
+            var rotation = Quaternion.Euler(pitch, yaw, 0);
+            var eye = pivot - rotation*Vector3.forward*range;
+            eye.y = Mathf.Max(eye.y, map.Surface(eye.x,eye.z)+14);
+            camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(pivot-eye,Vector3.up));
+        }
+
+        public bool Pick(Vector2 uv, out Vector3 hit)
+        {
+            var ray = camera.ViewportPointToRay(new Vector3(uv.x,1-uv.y,0));
+            hit = default;
+            for (float t = 0; t <= camera.farClipPlane; t += 4)
+            {
+                var p = ray.GetPoint(t);
+                if (p.y > map.Surface(p.x,p.z)) continue;
+                float lo = Mathf.Max(0,t-4), hi = t;
+                for (int i = 0; i < 12; i++)
+                {
+                    float mid = (lo+hi)*.5f;
+                    p = ray.GetPoint(mid);
+                    if (p.y > map.Surface(p.x,p.z)) lo = mid;
+                    else hi = mid;
+                }
+                hit = ray.GetPoint(hi);
+                return Mathf.Max(Mathf.Abs(hit.x),Mathf.Abs(hit.z)) <= RegionMap.Limit;
+            }
+            return false;
+        }
+
+        static bool Read(Key key, bool down = false)
+        {
+#if ENABLE_INPUT_SYSTEM
+            var kb = Keyboard.current;
+            return kb != null && (down ? kb[key].wasPressedThisFrame : kb[key].isPressed);
+#else
+            return down ? UnityEngine.Input.GetKeyDown(key) : UnityEngine.Input.GetKey(key);
+#endif
+        }
+
+        public void KeyboardInput(float dt, System.Action<string> send, bool modal)
+        {
+            if (Read(Key.Escape,true)) { send("escape"); return; }
+            if (Read(Key.T,true)) { send("type"); return; }
+            if (modal) return;
+            float x = (Read(Key.D)?1:0)-(Read(Key.A)?1:0);
+            float z = (Read(Key.W)?1:0)-(Read(Key.S)?1:0);
+            float step = dt*range*.72f*Sensitivity;
+            if (x!=0 || z!=0) Pan(step*x,step*z);
+            targetYaw += ((Read(Key.E)?1:0)-(Read(Key.Q)?1:0))*82*Sensitivity*dt;
+            if (Read(Key.R,true)) Reset();
+            if (Read(Key.F,true)) send("focus");
+            if (Read(Key.Space,true)) send("pause");
+            if (Read(Key.P,true)) send("stats");
+            if (Read(Key.G,true)) send("lines");
+            if (Read(Key.H,true)) send("hide");
+        }
+    }
+}

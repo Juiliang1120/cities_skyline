@@ -1,4 +1,13 @@
-# 基準架構
+# 系統架構
+
+## Phase 01 · 世界基礎
+
+- `Metropolis.Core` 不依賴 Unity。SimulationClock 將微秒差乘以 30 和倍率，用整數餘數累積。每幀最多 12 步，餘額保留。暫停凍結餘數與積欠。TickScheduler 按步數發送 30、10、5、1、0.2 Hz 事件。RenderSeconds 在相鄰步間插值，僅供顯示。
+- RegionMap 的 385 × 385 高度陣列以公尺為單位，X 向東、Z 向北。每格 8 公尺，每塊 64 × 64 格。Landscape 合併每塊的頂點、林木與陰影，共 36 個網格，同用一份材質。水面高度為零。外圈向海延伸，勘查區限制在中心正負 1,024 公尺。
+- `Metropolis.Runtime` 由 WorldSession 管理場景資源、單調時間取樣、相機與 [HUD](UI_ARCHITECTURE.md)。退出時解除訂閱、還原幀率設定並銷毀動態網格、材質、縮圖與 PanelSettings。相機依實際時間移動，模擬暫停仍能觀察世界。
+- WorldSetup 只在 Editor 開啟場景及建置。兩個場景共用入口，以序列化欄位控制是否先展示字體。獨立版先載入青嶼灣。
+
+## Phase 00 · 基準架構
 
 Metropolis.Benchmarks 的 Core 只使用 .NET Standard 2.1 能力。Scenario 產生固定輸入，Kernel 透過泛型 struct 讀取資料，Oracle 獨立產生期望值。Measurement 驅動 ITrial，將初始化、首次執行、暖機、取樣和驗證分開。tools/Bench 直接編譯相同原始碼供 Linux 執行。
 
