@@ -1,6 +1,12 @@
 # Project Metropolis
 
-原創城市模擬專案，目前只實作 Phase 00 的基準工具。請先讀 [開發規範](AGENTS.md)、[狀態](docs/PROJECT_STATUS.md) 與 [階段報告](docs/phases/00.md)。
+原創城市模擬專案，目前只實作 Phase 00 的基準工具。請先讀[開發規範](AGENTS.md)與[專案狀態](docs/PROJECT_STATUS.md)。
+
+## 各階段驗收報告
+
+| 驗收報告 | 驗收日期 | 結果 | 詳細紀錄 |
+|---|---|---|---|
+| [Phase 00 最終驗收報告 PDF](docs/phases/Phase00-acceptance.pdf) | 2026-12-18 | 有條件通過，技術測試 10/10，視覺審查待補 | [環境與效能基準](docs/phases/00.md) |
 
 ## Linux 雲端
 
