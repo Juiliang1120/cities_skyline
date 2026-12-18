@@ -24,6 +24,19 @@ Build Profiles 選擇 macOS、Apple Silicon。選單會在 `Builds/macOS/Metropo
 - `benchmark.rows` 與原始基準沿用相同時間單位，setupMs、coldMs 未量測填 −1。分模式比較前後各 5 段的平均、P95、P99、吞吐量及 CPU，檢查是否出現持續劣化。RSS 及 Unity 全域已配置記憶體為每段釋放後的快照，零呼叫執行緒配置不代表沒有原生記憶體洩漏。
 - `thermalPeakByWindow` 為各段觀測到的最高系統熱狀態。−1 無讀值、0 正常、1 輕度、2 嚴重、3 危急。此值為系統狀態，無攝氏溫度或功耗。熱保護中止時注意看 error。
 
+### macOS 程序 CPU 計時修正與複測
+
+首輪 M4 獨立版完成 90 段，累計運算 900.01 秒。釋放後的程序常駐記憶體（RSS）從 352.91 增至 917.88 MiB，89 次相鄰比較全數上升，每次增量中位數為 6.25 MiB。Unity 全域已配置量僅從 104.13 增至 106.45 MiB。兩者涵蓋的記憶體範圍不同，仍需釐清增長來源。
+
+舊版在每個約 100 毫秒的片段前後讀取 `Process.TotalProcessorTime`。[Unity Mono 公開實作](https://github.com/Unity-Technologies/mono/blob/unity-main/mono/utils/mono-proclib.c#L394-L525)分別取用使用者與核心時間，macOS 路徑會列舉執行緒。假設每次列舉留下 16 KiB，約 100 個片段 × 2 次讀取 × 2 次列舉即為 6.25 MiB。首輪未記錄執行後端和片段數，這項推算只能作為待驗證的假設。
+
+macOS Editor 和 Player 的 CPU 計時改用 [Apple 程序時鐘](https://github.com/apple-oss-distributions/Libc/blob/main/gen/clock_gettime.c#L94-L99)，以整個程序的使用者與核心 CPU 時間計算單核心百分比。Tick 和片段經過時間仍由 Stopwatch 量測，工作量和取樣頻率維持原設定。
+
+1. 保留舊結果。在 GitHub Desktop 的 main 上 Fetch 並 Pull，等待 Unity 編譯完成。讓 Mac 恢復平常溫度，沿用首輪的供電、視窗與建置設定。
+2. 停止播放，從 Metropolis → Run Mac Soak (15 min) 重新建置執行。直接開啟原有的 .app 會使用舊程式。
+3. 保留最新的 `player-soak.json`。新版 `cpuClock` 應為 `clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)`，`backend` 記錄編譯後端，`slicesByWindow` 記錄每段片段數。完整結果應有 90 個正數片段計數、90 個熱狀態和 90 列量測。若中途停止，保留 error 與已完成的資料。
+4. 比對兩輪的相鄰 RSS 增量中位數、後半段趨勢、Unity 已配置量，以及各模式前後 5 段的效能與熱狀態。若仍持續增加，另用 Instruments 的 VM Tracker 或 Allocations 追查增長類型。即使增長消失，也只能支持計時路徑影響量測的假設。
+
 ## 找不到檔案時
 
 在 Finder 按 Command + Shift + G，依本機記錄開啟下列路徑，選取最新資料夾。若變更過產品識別名稱，以畫面或 Console 顯示的路徑為準。

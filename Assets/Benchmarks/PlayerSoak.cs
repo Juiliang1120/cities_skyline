@@ -16,6 +16,15 @@ namespace Metropolis
         {
             public UnityReport benchmark = new UnityReport();
             public string status = "Interrupted", error;
+            public string cpuClock = ProcessCpuClock.Source;
+#if ENABLE_IL2CPP
+            public string backend = "IL2CPP";
+#elif ENABLE_MONO
+            public string backend = "Mono";
+#else
+            public string backend = "Unknown";
+#endif
+            public List<int> slicesByWindow = new List<int>(Windows);
             public int targetSeconds = Windows * Seconds;
             public double wallSeconds;
             public List<int> thermalPeakByWindow = new List<int>();
@@ -97,6 +106,7 @@ namespace Metropolis
                 process.Refresh();
                 report.benchmark.rows.Add(window.Summarize(grid, Current.ToString(),
                     process.WorkingSet64, Profiler.GetTotalAllocatedMemoryLong()));
+                report.slicesByWindow.Add(window.Slices);
                 report.thermalPeakByWindow.Add(thermalPeak);
                 thermalPeak = -1;
                 window.Reset();

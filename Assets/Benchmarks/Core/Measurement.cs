@@ -6,6 +6,37 @@ using System.Linq;
 
 namespace Metropolis
 {
+    // Read the current process's combined user and kernel CPU time. On Darwin
+    // use the process clock directly, avoiding Mono's per-thread enumeration.
+    internal static class ProcessCpuClock
+    {
+#if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
+        public const string Source = "clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)";
+        const int DarwinProcessCpuTime = 12;
+
+        [System.Runtime.InteropServices.DllImport("/usr/lib/libSystem.B.dylib")]
+        static extern ulong clock_gettime_nsec_np(int clockId);
+
+        public static TimeSpan Read(Process process)
+        {
+            ulong nanoseconds = clock_gettime_nsec_np(DarwinProcessCpuTime);
+            if (nanoseconds == 0)
+                throw new InvalidOperationException("macOS process CPU clock unavailable");
+            return TimeSpan.FromTicks(checked((long)(nanoseconds / 100)));
+        }
+#else
+        public const string Source = "Process.TotalProcessorTime";
+        public static TimeSpan Read(Process process) => process.TotalProcessorTime;
+#endif
+
+        public static double ElapsedMs(Process process, TimeSpan start)
+        {
+            TimeSpan delta = Read(process) - start;
+            if (delta < TimeSpan.Zero) throw new InvalidOperationException("Process CPU clock regressed");
+            return delta.TotalMilliseconds;
+        }
+    }
+
     public interface ITrial : IDisposable
     {
         void Tick();
@@ -39,7 +70,7 @@ namespace Metropolis
 
             var times = new double[sustained ? Capacity : 128];
             using var process = Process.GetCurrentProcess();
-            var cpu = process.TotalProcessorTime;
+            var cpu = ProcessCpuClock.Read(process);
             long scheduled = trial.ScheduleTicks, joined = trial.JoinTicks;
             long alloc = GC.GetAllocatedBytesForCurrentThread();
             long start = Stopwatch.GetTimestamp(), end;
@@ -53,7 +84,7 @@ namespace Metropolis
             } while (n < times.Length && (!sustained || Ms(end - start) < 3000));
             row.threadAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - alloc;
             row.elapsedMs = Ms(end - start);
-            row.cpuPercentOfOneCore = (process.TotalProcessorTime - cpu).TotalMilliseconds * 100 / row.elapsedMs;
+            row.cpuPercentOfOneCore = ProcessCpuClock.ElapsedMs(process, cpu) * 100 / row.elapsedMs;
             process.Refresh();
             row.workingSetBytes = process.WorkingSet64;
             row.nativeBytes = native?.Invoke() ?? -1;

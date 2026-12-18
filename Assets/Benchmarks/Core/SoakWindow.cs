@@ -19,11 +19,13 @@ namespace Metropolis
             goal = seconds * Stopwatch.Frequency;
         }
 
+        public int Slices { get; private set; }
         public double Seconds => elapsed / (double)Stopwatch.Frequency;
         public bool Complete => elapsed >= goal;
 
         public void Reset()
         {
+            Slices = 0;
             count = 0;
             elapsed = allocations = schedule = join = 0;
             cpuMs = 0;
@@ -32,7 +34,7 @@ namespace Metropolis
         public void Slice(ITrial trial, Process process)
         {
             if (Complete) throw new InvalidOperationException("Window already complete");
-            var cpu = process.TotalProcessorTime;
+            var cpu = ProcessCpuClock.Read(process);
             long beforeSchedule = trial.ScheduleTicks, beforeJoin = trial.JoinTicks;
             long bytes = GC.GetAllocatedBytesForCurrentThread();
             long limit = Math.Min(goal - elapsed, Stopwatch.Frequency / 10);
@@ -48,10 +50,11 @@ namespace Metropolis
             allocations += GC.GetAllocatedBytesForCurrentThread() - bytes;
             if (end - start > 5 * Stopwatch.Frequency)
                 throw new InvalidOperationException("Over 5 seconds in one slice. Check suspension or stalls.");
+            Slices++;
             elapsed += end - start;
             schedule += trial.ScheduleTicks - beforeSchedule;
             join += trial.JoinTicks - beforeJoin;
-            cpuMs += (process.TotalProcessorTime - cpu).TotalMilliseconds;
+            cpuMs += ProcessCpuClock.ElapsedMs(process, cpu);
         }
 
         public Measurement Summarize(Scenario scenario, string mode, long rss, long unityBytes)
