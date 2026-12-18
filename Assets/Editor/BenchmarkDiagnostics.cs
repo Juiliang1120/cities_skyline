@@ -59,7 +59,7 @@ internal sealed class BenchmarkDiagnostics
     readonly bool cpuArea = ProfilerDriver.IsAreaEnabled(ProfilerArea.CPU);
     readonly NativeLeakDetectionMode detection = NativeLeakDetection.Mode;
     readonly string prefix = Marker + Guid.NewGuid().ToString("N") + ".";
-    Input input;
+    Metropolis.Input input;
     float[] expected;
     int step = -2;
     bool restoreProfiler;
