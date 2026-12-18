@@ -69,7 +69,13 @@ namespace Metropolis.Foundation
             surface.RegisterCallback<PointerMoveEvent>(MovePointer);
             surface.RegisterCallback<PointerUpEvent>(EndPointer);
             surface.RegisterCallback<PointerCaptureOutEvent>(e => pointer = -1);
-            surface.RegisterCallback<WheelEvent>(e => orbit.Zoom(e.delta.y*.047f));
+            surface.RegisterCallback<WheelEvent>(e => {
+#if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
+                // The AppKit monitor handles both the trackpad and physical wheel.
+                if (MacGestures.Active) return;
+#endif
+                orbit.Zoom(e.delta.y*.047f);
+            });
             root.Q("mark").generateVisualContent += ctx => Glyphs.Draw(ctx,Glyphs.Mark);
             tools["pause"].generateVisualContent += ctx => Glyphs.Draw(ctx,Glyphs.Pause);
             Show("perf",false);
@@ -79,6 +85,38 @@ namespace Metropolis.Foundation
             Localize();
             Resize();
         }
+
+#if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
+        public void ReadMacGestures()
+        {
+            var frame = MacGestures.Drain();
+            if (!frame.HasInput || IsModal || pointer >= 0 || !Application.isFocused || surface.panel == null)
+                return;
+#if UNITY_EDITOR_OSX
+            var view = UnityEditor.EditorWindow.mouseOverWindow;
+            if (!view || view != UnityEditor.EditorWindow.focusedWindow || view.GetType().Name != "GameView")
+                return;
+            float pointHeight = view.position.height;
+#else
+            // AppKit scrolling deltas are measured in window points.
+            float pointHeight = Screen.height / Mathf.Max(1,MacGestures.PointScale);
+#endif
+#if ENABLE_INPUT_SYSTEM
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse == null) return;
+            Vector2 pos = mouse.position.ReadValue();
+#else
+            Vector2 pos = UnityEngine.Input.mousePosition;
+#endif
+            pos.y = Screen.height-pos.y;
+            Vector2 at = RuntimePanelUtils.ScreenToPanel(surface.panel,pos);
+            if (surface.panel.Pick(at) != surface) return;
+            frame.Resolve(orbit.ReducedMotion,out float x,out float y,out float zoom,out bool pinch);
+            if (x != 0 || y != 0) orbit.Drag(new Vector2(x,y),pointHeight,false);
+            if (pinch) orbit.Pinch(zoom,new Vector2(pos.x/Screen.width,pos.y/Screen.height));
+            else if (zoom != 0) orbit.Zoom(zoom);
+        }
+#endif
 
         void StartPointer(PointerDownEvent e)
         {
@@ -144,7 +182,12 @@ namespace Metropolis.Foundation
             Tool("options","Settings","設定");
             Tool("focus","Focus  ·  F","定位  ·  F");
             Text("perfTitle","PERFORMANCE   /   REAL TIME","即時效能");
-            Text("instructions","Drag to pan    ·    Right drag to orbit    ·    Scroll to zoom","拖曳平移    ·    右鍵旋轉    ·    捲動縮放");
+#if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
+            if (MacGestures.Active)
+                Text("instructions","Two fingers to pan    ·    Pinch to zoom    ·    Option + drag to orbit","雙指滑動平移    ·    捏合縮放    ·    Option 拖曳旋轉");
+            else
+#endif
+                Text("instructions","Drag to pan    ·    Right drag to orbit    ·    Scroll to zoom","拖曳平移    ·    右鍵旋轉    ·    捲動縮放");
             Text("scaleLabel","Interface scale","介面縮放");
             Text("senseLabel","Camera sensitivity","攝影機靈敏度");
             Text("motionLabel","Reduce motion","減少動態效果");

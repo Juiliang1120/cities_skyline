@@ -51,6 +51,18 @@ namespace Metropolis.Foundation
             targetRange = Mathf.Clamp(targetRange * Mathf.Exp(Mathf.Clamp(delta*Sensitivity,-.8f,.8f)), 65, 1710);
         }
 
+        public void Pinch(float delta, Vector2 uv)
+        {
+            // Shift the pivot by the actual change in distance. This also avoids
+            // drifting while pinching against either zoom limit.
+            float before = targetRange;
+            Zoom(delta);
+            if (targetRange == before || !Pick(uv,out var point)) return;
+            Vector2 anchor = new Vector2(point.x,point.z);
+            Vector2 next = target + (anchor-center)*((before-targetRange)/range);
+            Focus(next.x,next.y);
+        }
+
         void Pan(float right, float forward)
         {
             float a = yaw * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);

@@ -51,6 +51,9 @@ namespace Metropolis.Foundation
                 document.panelSettings = panel;
                 rig.SetActive(true);
                 command = Command;
+#if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
+                MacGestures.Start();
+#endif
                 ui = new AtlasHud(document,orbit,land.Overview,command,Select);
                 clock.Stepped += scheduler.Dispatch;
                 if (typography) ui.Modal("type");
@@ -110,6 +113,9 @@ namespace Metropolis.Foundation
             land.Animate(clock.RenderSeconds);
             ui.Resize();
             float dt = Mathf.Min(.1f,elapsed*.000001f);
+#if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
+            ui.ReadMacGestures();
+#endif
             if (Application.isFocused) orbit.KeyboardInput(dt,command,ui.IsModal);
             orbit.Move(dt);
             frames++;
@@ -139,11 +145,17 @@ namespace Metropolis.Foundation
 
         void OnApplicationFocus(bool focus)
         {
+#if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
+            MacGestures.Drain();
+#endif
             if (!focus) ui?.CancelDrag();
         }
 
         void OnDisable()
         {
+#if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
+            MacGestures.Stop();
+#endif
             Application.targetFrameRate = priorFrameRate;
             clock.Stepped -= scheduler.Dispatch;
             if (rig) { rig.SetActive(false); Destroy(rig); }

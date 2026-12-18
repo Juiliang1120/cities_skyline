@@ -6,6 +6,72 @@ namespace Metropolis.Foundation.Tests
     public sealed class FoundationTests
     {
         [Test]
+        public void TwoFingerScrollAccumulatesBothAxesWithoutZoom()
+        {
+            var frame = new MapGestures();
+            frame.Scroll(8,0,true,true,false);
+            frame.Scroll(0,-6,true,true,false);
+            frame.Scroll(-2,3,true,true,false);
+            frame.Resolve(false,out var x,out var y,out var zoom,out var pinch);
+            Assert.AreEqual(6,x);
+            Assert.AreEqual(-3,y);
+            Assert.AreEqual(0,zoom);
+            Assert.IsFalse(pinch);
+        }
+
+        [Test]
+        public void SpreadZoomsInAndPinchZoomsOutWithoutMomentum()
+        {
+            var frame = new MapGestures();
+            frame.Scroll(11,-2,true,false,true);
+            frame.Magnify(.15);
+            frame.Magnify(.05);
+            frame.Resolve(false,out var x,out var y,out var zoom,out var pinch);
+            Assert.IsTrue(pinch);
+            Assert.AreEqual(-.2,zoom,.00001);
+            Assert.AreEqual(0,x);
+            Assert.AreEqual(0,y);
+            frame = default;
+            frame.Magnify(-.2);
+            frame.Resolve(false,out _,out _,out zoom,out pinch);
+            Assert.IsTrue(pinch);
+            Assert.AreEqual(.2,zoom,.00001);
+        }
+
+        [Test]
+        public void MouseWheelChangesRangeOnly()
+        {
+            var frame = new MapGestures();
+            frame.Scroll(3,1,false,false,false);
+            frame.Resolve(false,out var x,out var y,out var zoom,out var pinch);
+            Assert.AreEqual(0,x);
+            Assert.AreEqual(0,y);
+            Assert.IsFalse(pinch);
+            Assert.AreEqual(-.14,zoom,.00001);
+            frame = default;
+            frame.Scroll(0,-10,true,false,false);
+            frame.Resolve(false,out _,out _,out zoom,out _);
+            Assert.Greater(zoom,0);
+        }
+
+        [Test]
+        public void ReducedMotionIgnoresInertiaButKeepsFingerMovement()
+        {
+            var frame = new MapGestures();
+            frame.Scroll(double.NaN,0,true,true,false);
+            frame.Magnify(double.PositiveInfinity);
+            Assert.IsFalse(frame.HasInput);
+            frame.Scroll(1,2,true,true,false);
+            frame.Scroll(3,4,true,false,true);
+            frame.Resolve(false,out var x,out var y,out _,out _);
+            Assert.AreEqual(4,x);
+            Assert.AreEqual(6,y);
+            frame.Resolve(true,out x,out y,out _,out _);
+            Assert.AreEqual(1,x);
+            Assert.AreEqual(2,y);
+        }
+
+        [Test]
         public void FramePercentilesUseTheLatestSamplesOnly()
         {
             var history = new FrameTimes();
