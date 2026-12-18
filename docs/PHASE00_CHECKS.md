@@ -1,6 +1,30 @@
 # Phase 00 · 排程、資源釋放與長時間穩定性
 
-兩項檢查均從 Unity 6.0（6000.0.85f2）的頂端 Metropolis 選單執行。先停止播放並等待編譯完成。若 Profiler 有想保留的舊錄製，先用儲存圖示存檔。新錄製會占用 Profiler 的循環緩衝區。請分開跑這兩項，長測時可關閉 Profiler。
+<a id="edit-mode"></a>
+## M4 最後兩項檢查 · Edit Mode
+
+兩輪長測完成後，只需在 Unity 6.0（6000.0.85f2）的 Test Runner 執行一次。無需開啟 Profiler、建立新場景或再跑 15 分鐘。
+
+1. 在 GitHub Desktop 同步 main。確認 Unity 開啟同一份專案，停止播放，等待編譯完成，保持 Burst Compilation 開啟。
+2. 進入 Window → General → Test Runner → EditMode，清除搜尋和篩選。確認 Metropolis.Tests 下有 10 項，按 Run All。若只看到 5 或 8 項，先核對專案路徑、更新狀態與 Console。
+3. 完成後按 Export Results，保留完整 XML。即使有失敗或 Inconclusive 也請匯出。若無法編譯，保留第一條紅色錯誤及檔名、行號。
+
+|測試|項數|通過條件|
+|---|---:|---|
+|MatchesReferenceTwice|5|五種模式各自對照參考輸出兩次|
+|TracksEveryItemOnce|2|BurstJobs、EcsChunks 的分工合計各 10,001 筆，輸出正確|
+|ReleasesResourcesAfterValidationFailure|1|五種模式都在預定的網格項目觸發驗證錯誤，釋放後可安全再次 Dispose|
+|WorkerExecutionsOverlap|2|每種模式四個獨立批次都通過輸出驗證，且各模式至少一批觀察到兩條以上 Worker 的執行區間重疊|
+
+目標為 Metropolis.Tests 的 10 項全部 Passed，沒有失敗、跳過或未定。先前只有 5 項的 XML 無法替代這次結果。
+
+**重疊證據**　每個批次使用 10 萬筆網格。Editor 測試在原本的 ParallelBurst 或 Chunks 運算前後，各向同一個原子計數器取一次序號。每筆或每個 chunk 都有獨立的紀錄位置。完成後以事件先後還原區間，排除主執行緒索引 0，同一 Worker 的重疊區間只算一次。每批獨立計算峰值，Console 的 `worker peaks per dispatch` 會列出四個數字。四批都缺乏重疊證據時會回報 Inconclusive。
+
+此測試無需讀取 Profiler 標記。它只能證明加入記錄的工作呼叫在時間上重疊，無法推斷實體核心位置、原始未記錄批次的重疊時間或加速比。原子操作會影響排程，因此只在獨立驗收批次使用，未加入 Player 或一般基準的計時迴圈。
+
+## 其他診斷工具
+
+下列兩項檢查從 Unity 頂端 Metropolis 選單執行。先停止播放並等待編譯完成。若 Profiler 有想保留的舊錄製，先用儲存圖示存檔。新錄製會占用 Profiler 的循環緩衝區。請分開跑這兩項，長測時可關閉 Profiler。
 
 ## 1. Run Editor Checks
 
@@ -11,7 +35,7 @@
 - `dispatches` 每組另做一次帶計數的工作，以 Unity 的 job thread index 分開統計負責的筆數。每組 `itemsByJobThreadIndex` 加總應為 100,000。索引可含主執行緒協作，與 Timeline 顯示的 Worker 編號無直接對應。這次計數不計入上述 32 次。`scheduleMs` 和 `completeMs` 是每 Tick 的平均，後者包含工作、主執行緒協作及等待。
 - 接著暫時開啟 Native Leak Detection 的 EnabledWithStackTrace，五種模式各建立、驗證、釋放 20 次，檢查 NativeArray、查詢持有狀態及 ECS World，並記錄釋放後的 Unity 全域記憶體快照。結束時還原偵測設定。檢查 `releaseCycles` 為 20、`trialsReleased` 為 100，並查看 `messages`（最多十條錯誤或疑似配置及洩漏警告）、`jobDebugger` 和 `nativeLeakMode`。
 - `outcome` 為 Completed 僅表示流程結束。仍須檢視時間重疊、配置趨勢與錯誤訊息。這項檢查只涵蓋測試所持有的資源及觀測期間。若 Unity 在離開播放模式或網域重新載入才回報洩漏，也請保留 Console 訊息。沒有清除 Editor 中其他資源的追蹤紀錄。
-- 補充 Edit Mode 測試見 Window → General → Test Runner → EditMode → Metropolis.Tests。新增兩個分工測試和一個異常釋放測試，連同原有五項共八項。先前五項結果不涵蓋新增測試。
+- 若 `frames` 為空，單憑 `dispatches` 只能確認分工。上方的 Edit Mode 測試可獨立檢查 Worker 呼叫是否重疊。
 
 ## 2. Run Mac Soak (15 min)
 
@@ -25,6 +49,8 @@ Build Profiles 選擇 macOS、Apple Silicon。選單會在 `Builds/macOS/Metropo
 - `thermalPeakByWindow` 為各段觀測到的最高系統熱狀態。−1 無讀值、0 正常、1 輕度、2 嚴重、3 危急。此值為系統狀態，無攝氏溫度或功耗。熱保護中止時注意看 error。
 
 ### macOS 程序 CPU 計時修正與複測
+
+M4 已完成複測。新版使用 Mono 與 macOS 程序 CPU 時鐘，90 段各包含 100 個運算片段。RSS 首尾增量由 564.97 降至 15.41 MiB，後半段由 281.52 降至 0.11 MiB。兩輪均完成 900 秒，最高系統熱狀態為輕度。首輪未記錄後端，仍無法確定原因或排除其他情境的洩漏。下列步驟供日後重現使用。
 
 首輪 M4 獨立版完成 90 段，累計運算 900.01 秒。釋放後的程序常駐記憶體（RSS）從 352.91 增至 917.88 MiB，89 次相鄰比較全數上升，每次增量中位數為 6.25 MiB。Unity 全域已配置量僅從 104.13 增至 106.45 MiB。兩者涵蓋的記憶體範圍不同，仍需釐清增長來源。
 

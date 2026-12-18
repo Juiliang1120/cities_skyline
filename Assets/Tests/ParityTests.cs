@@ -6,6 +6,26 @@ namespace Metropolis.Tests
     {
         [TestCase(Mode.BurstJobs)]
         [TestCase(Mode.EcsChunks)]
+        public void WorkerExecutionsOverlap(Mode mode)
+        {
+            var s = new Scenario { Work = Work.Grid, Count = 100000 };
+            var input = s.Generate();
+            var expected = Oracle.Expected(s, input);
+            var peaks = new int[4];
+            using var trial = new UnityTrial(mode, s, input);
+            for (int i = 0; i < peaks.Length; i++)
+            {
+                peaks[i] = trial.TraceWorkerOverlap();
+                trial.Validate(expected);
+            }
+            string detail = $"{mode} worker peaks per dispatch (excluding main): {string.Join(", ", peaks)}";
+            UnityEngine.Debug.Log(detail);
+            if (System.Array.TrueForAll(peaks, peak => peak < 2))
+                Assert.Inconclusive("No concurrent workers observed. " + detail);
+        }
+
+        [TestCase(Mode.BurstJobs)]
+        [TestCase(Mode.EcsChunks)]
         public void TracksEveryItemOnce(Mode mode)
         {
             var s = new Scenario { Work = Work.Grid, Count = 10001 };
@@ -22,12 +42,12 @@ namespace Metropolis.Tests
         {
             var s = new Scenario { Work = Work.Grid, Count = 256 };
             var input = s.Generate();
-            var invalid = new float[s.Count];
+            var invalid = Oracle.Expected(s, input);
             invalid[0] = float.NaN;
             foreach (Mode mode in System.Enum.GetValues(typeof(Mode)))
             {
                 var trial = new UnityTrial(mode, s, input);
-                Assert.Throws<System.InvalidOperationException>(() =>
+                var failure = Assert.Throws<System.InvalidOperationException>(() =>
                 {
                     using (trial)
                     {
@@ -35,6 +55,7 @@ namespace Metropolis.Tests
                         trial.Validate(invalid);
                     }
                 });
+                StringAssert.StartsWith("Grid[0]", failure.Message, mode.ToString());
                 Assert.IsTrue(trial.ResourcesReleased, mode.ToString());
                 trial.Dispose();
             }

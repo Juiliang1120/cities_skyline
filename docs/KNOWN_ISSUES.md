@@ -1,6 +1,6 @@
 # 已知限制
 
 - 雲端為 Debian 13 x64，無 Unity Hub、Editor、授權、Mac Build Support、Apple 工具鏈或 M4 實機。官方 packages.unity.com 兩次查詢皆遭 403。草稿加入該站與 download.packages.unity.com，尚未套用。無法據此確認下載或相容性。
-- 一般 Benchmark 在 M4 成功編譯及執行。首輪 Editor 診斷未錄到工作標記，Player 長測的 RSS 增加約 565 MiB，待複測 macOS 程序計時改動。Profiler 標記名稱和執行緒名稱可能隨版本或設定不同。無法取得標記時只能確認額外追蹤批次的分工，無法據此認定工作時段重疊。釋放檢查限於本次測試及觀測期間。
+- 一般 Benchmark 在 M4 成功編譯及執行。首輪 Editor 診斷未錄到工作標記，已另加 Edit Mode 重疊檢查。Player 長測的 RSS 增量複測時降至 15.41 MiB。Profiler 標記名稱和執行緒名稱可能隨版本或設定不同。無法取得標記時只能確認額外追蹤批次的分工，無法據此認定工作時段重疊。釋放檢查限於本次測試及觀測期間。
 - 3 秒測試不足以說明無風扇 M4 的熱穩定性。Job 排程、工作執行時間與編譯成本仍須由 Profiler 釐清。同步量測期間 Unity 面板會暫停刷新。CLI 的零配置觀察不涵蓋暖機、報表、其他執行緒或 Native Memory。
 - Mac 已有不同的 Editor 及 Player 輸出路徑。請見[驗收指引](PHASE00_CHECKS.md)。

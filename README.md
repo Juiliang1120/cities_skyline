@@ -19,7 +19,9 @@ bash tools/cloud.sh run runs/stress --stress
 
 ## M4 上的 Unity 驗收程序
 
-已經完成一般 85 筆測試時，可直接在停止播放後執行以下兩項。詳見[排程、資源釋放及長時間穩定性](docs/PHASE00_CHECKS.md)。
+已完成兩輪長測的 M4 只需執行一次 [Edit Mode 十項驗收](docs/PHASE00_CHECKS.md#edit-mode)，匯出 XML。
+
+首次完成一般 85 筆測試後，可在停止播放時執行以下兩項。詳見[排程、資源釋放及長時間穩定性](docs/PHASE00_CHECKS.md)。
 
 - Metropolis → Run Editor Checks 自動錄製 Worker 排程及反覆釋放測試，產生 `editor-checks.json`。
 - Metropolis → Run Mac Soak (15 min) 建置並啟動 `Builds/macOS/MetropolisSoak.app`，產生 `player-soak.json`。
@@ -28,7 +30,7 @@ bash tools/cloud.sh run runs/stress --stress
 
 1. 透過 [Unity Hub](https://unity.com/download) 與 [版本封存](https://unity.com/releases/editor/archive) 安裝 Apple Silicon 版 6000.0.85f2、對應 Mac Build Support（使用 IL2CPP 時包含其模組）並啟用合法授權。從 App Store 安裝 Xcode，啟動完成元件安裝，用 `xcodebuild -version`、`xcrun --find clang`、`uname -m` 確認工具及 arm64。Instruments 和 Metal Debugger 隨 Xcode 提供。
 2. 用 Hub 開啟本專案根目錄。等待 Unity Package Manager 完成解析，檢查 Console、相依版本及產生的 Packages/packages-lock.json。若解析失敗保留錯誤，勿自行升版。確認 Burst Compilation 開啟，啟用 Jobs 安全檢查及 Native Leak Detection。
-3. 在 Test Runner 執行 EditMode 的 Metropolis.Tests，五種模式的比對加上三項診斷測試，預期八項均通過。用 Burst Inspector 查 Serial、ParallelBurst、Chunks 的編譯輸出，並用 Profiler Timeline 檢查工作執行緒、同步、配置和編譯事件。另做關閉 Burst 的負向檢查，B、D、E 應回報失敗，再開回 Burst。
+3. 在 Test Runner 執行 EditMode 的 Metropolis.Tests，五種模式的比對加上三項診斷與兩項 Worker 重疊測試，預期十項均通過。用 Burst Inspector 查 Serial、ParallelBurst、Chunks 的編譯輸出，並用 Profiler Timeline 檢查工作執行緒、同步、配置和編譯事件。另做關閉 Burst 的負向檢查，B、D、E 應回報失敗，再開回 Burst。
 4. 在 Build Profiles 選擇 macOS、Apple Silicon。先停止播放（暫停仍屬播放模式），執行 Metropolis → Prepare Benchmark。若提示儲存 Untitled，請選擇尚未使用的檔名，例如 `Assets/Starter.unity`。取消存檔會中止準備或建置。此步驟會產生 Assets/Phase00 下的 URP、Panel 和 Benchmark.unity，設定 Metal。檢查 Graphics 與 Quality 的管線和實際架構。準備完成會回到原本的場景。請在 Project 雙擊 `Assets/Phase00/Benchmark.unity`，確認 Hierarchy 顯示 Benchmark 後再按 Play。每次執行均在畫面所示的 Application.persistentDataPath/Benchmarks 子目錄輸出兩個檔案。確認完成 85 筆且 Console 無錯誤。
 5. 停止播放後，執行 Metropolis → Build Mac Benchmark。用 `file Builds/macOS/Metropolis.app/Contents/MacOS/*` 及 `lipo -archs` 檢查主執行檔為 arm64，再在 M4 原生啟動並確認 Metal、記憶體、功耗、長時間熱壓力及介面。分開保存 Editor 與非 Development Player 結果。對每一份完整匯出執行 `python3 tools/compare.py 路徑/baseline.json > comparison.csv`。完成後審查 Unity 產生的設定、鎖檔及 .meta，另建本機 checkpoint。
 

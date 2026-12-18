@@ -6,6 +6,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
 #if UNITY_EDITOR
+using Unity.Collections.LowLevel.Unsafe;
 using Unity.Jobs.LowLevel.Unsafe;
 #endif
 
@@ -186,7 +187,15 @@ namespace Metropolis
         // normal benchmarks. Each parallel index or unfiltered chunk owns one slot.
         struct Assignment
         {
-            public int Thread, Items;
+            public int Thread, Items, Begin, End;
+        }
+
+        // Only the overlap probe shares a single atomic sequence across workers.
+        // The two tickets bracket the actual job call, without a barrier or spin.
+        static unsafe int Stamp(NativeArray<int> sequence)
+        {
+            if (sequence.Length == 0) return 0;
+            return new UnsafeAtomicCounter32(sequence.GetUnsafePtr()).Add(1);
         }
 
         [BurstCompile(CompileSynchronously = true)]
@@ -194,10 +203,13 @@ namespace Metropolis
         {
             public ParallelBurst Job;
             [WriteOnly] public NativeArray<Assignment> Owners;
+            [NativeDisableParallelForRestriction] public NativeArray<int> Sequence;
             public void Execute(int i)
             {
+                int begin = Stamp(Sequence);
                 Job.Execute(i);
-                Owners[i] = new Assignment { Thread = JobsUtility.ThreadIndex, Items = 1 };
+                int end = Stamp(Sequence);
+                Owners[i] = new Assignment { Thread = JobsUtility.ThreadIndex, Items = 1, Begin = begin, End = end };
             }
         }
 
@@ -206,36 +218,52 @@ namespace Metropolis
         {
             public Chunks Job;
             [WriteOnly] public NativeArray<Assignment> Owners;
+            [NativeDisableParallelForRestriction] public NativeArray<int> Sequence;
             public void Execute(in ArchetypeChunk chunk, int index, bool useEnabledMask, in v128 mask)
             {
+                int begin = Stamp(Sequence);
                 Job.Execute(in chunk, index, useEnabledMask, in mask);
-                Owners[index] = new Assignment { Thread = JobsUtility.ThreadIndex, Items = chunk.Count };
+                int end = Stamp(Sequence);
+                Owners[index] = new Assignment { Thread = JobsUtility.ThreadIndex, Items = chunk.Count, Begin = begin, End = end };
             }
         }
 
-        public int[] TraceDistribution()
+        public int[] TraceDistribution() => TraceDistribution(null);
+
+        public int TraceWorkerOverlap()
+        {
+            var timeline = new JobTimeline();
+            TraceDistribution(timeline);
+            return timeline.Summarize();
+        }
+
+        int[] TraceDistribution(JobTimeline timeline)
         {
             if (mode != Mode.BurstJobs && mode != Mode.EcsChunks)
                 throw new InvalidOperationException("Only parallel Burst trials support tracing");
             int n = mode == Mode.BurstJobs ? data.Scenario.Count : query.CalculateChunkCount();
             using var owners = new NativeArray<Assignment>(n, Allocator.TempJob);
+            using var sequence = new NativeArray<int>(timeline == null ? 0 : 1, Allocator.TempJob);
             if (mode == Mode.BurstJobs)
-                new TraceParallel { Job = new ParallelBurst { Data = data }, Owners = owners }
+                new TraceParallel { Job = new ParallelBurst { Data = data }, Owners = owners, Sequence = sequence }
                     .Schedule(n, 64).Complete();
             else
                 new TraceChunks {
                     Job = new Chunks {
                         Handle = world.EntityManager.GetComponentTypeHandle<Entry>(false),
                         Scenario = data.Scenario, Source = data.Source
-                    }, Owners = owners
+                    }, Owners = owners, Sequence = sequence
                 }.ScheduleParallel(query, default).Complete();
 
+            if (timeline != null && sequence[0] != 2 * n)
+                throw new InvalidOperationException("Incomplete execution trace");
             var counts = new int[JobsUtility.ThreadIndexCount];
             int total = 0;
             foreach (var owner in owners)
             {
                 if (owner.Items <= 0) throw new InvalidOperationException("Missing assignment");
                 counts[owner.Thread] += owner.Items;
+                timeline?.AddExecution(owner.Thread, owner.Begin, owner.End);
                 total += owner.Items;
             }
             if (total != data.Scenario.Count) throw new InvalidOperationException("Incomplete distribution");
