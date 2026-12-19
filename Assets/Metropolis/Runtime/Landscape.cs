@@ -2,10 +2,11 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using V = System.Numerics.Vector2;
 
 namespace Metropolis.Foundation
 {
-    // One immutable mesh per tile. Foliage, shadows and shore share the terrain material.
+    // One mesh per tile with fixed vertices. Foliage, shadows and shore share the terrain material.
     internal sealed class Landscape : IDisposable
     {
         static readonly Vector3 Sun = new Vector3(-.58f, .77f, .26f).normalized;
@@ -17,14 +18,17 @@ namespace Metropolis.Foundation
         readonly List<int> indices = new List<int>();
         readonly System.Random random = new System.Random(4103);
         readonly RegionMap map;
+        readonly List<(Mesh mesh,int[] triangles,V[] positions)> woodland = new List<(Mesh,int[],V[])>();
+        readonly List<V> locations = new List<V>();
+        readonly bool roads;
         readonly GameObject parent;
         readonly Material material;
         public Texture2D Overview { get; }
         public int Trees { get; private set; }
 
-        public Landscape(Transform host, RegionMap region)
+        public Landscape(Transform host, RegionMap region, bool editable=false)
         {
-            map = region;
+            map = region; roads = editable;
             var shader = Resources.Load<Shader>("Atlas/Coast");
             if (!shader || !shader.isSupported) throw new InvalidOperationException("Coast shader unavailable");
             parent = new GameObject("Jade Inlet");
@@ -89,6 +93,7 @@ namespace Metropolis.Foundation
                     Triangle(a+1, a+stride, a+stride+1);
                 }
             }
+            locations.Clear();
             for (int k = 0; k < 1720; k++)
             {
                 float x = (left + Random01()*side)*RegionMap.Pitch - RegionMap.Half;
@@ -97,6 +102,7 @@ namespace Metropolis.Foundation
                 if (y < 4 || y > 168) continue;
                 float density = RegionMap.Noise(x/159, z/159) + .38f*RegionMap.Noise(x/38,z/38);
                 if (density + y*.004f < .38f && Random01() > .035f) continue;
+                if (roads) locations.Add(new V(x,z));
                 Plant(new Vector3(x,y,z));
             }
 
@@ -104,7 +110,8 @@ namespace Metropolis.Foundation
             meshes.Add(mesh);
             mesh.SetVertices(points); mesh.SetColors(colors); mesh.SetUVs(0, data);
             mesh.SetTriangles(indices, 0);
-            mesh.UploadMeshData(true);
+            if (roads) woodland.Add((mesh,indices.ToArray(),locations.ToArray()));
+            else mesh.UploadMeshData(true);
             var tile = new GameObject(mesh.name);
             tile.transform.SetParent(parent.transform, false);
             tile.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -138,6 +145,30 @@ namespace Metropolis.Foundation
                 int a = start+2+i*2, b = start+2+(i+1)%5*2;
                 Triangle(start,b,a); Triangle(start+1,a,b);
                 if (i >= 2) Triangle(start+3, a+1, a-1);
+            }
+        }
+
+        // The first indices are terrain. Each tree adds ten crown and three shadow triangles.
+        public void ClearRightsOfWay(RoadNetwork graph)
+        {
+            Trees=0;
+            const int ground=RegionMap.Tile*RegionMap.Tile*6, tree=39;
+            foreach(var tile in woodland)
+            {
+                indices.Clear();
+                for(int j=0;j<ground;j++) indices.Add(tile.triangles[j]);
+                int offset=ground;
+                foreach(V p in tile.positions)
+                {
+                    var path=graph.Nearest(p,19,out V near,out _,false);
+                    if (path==null || V.Distance(p,near)>path.Spec.Width*.5f+3)
+                    {
+                        Trees++;
+                        for(int k=0;k<tree;k++) indices.Add(tile.triangles[offset+k]);
+                    }
+                    offset+=tree;
+                }
+                tile.mesh.SetTriangles(indices,0,false);
             }
         }
 

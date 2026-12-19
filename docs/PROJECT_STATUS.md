@@ -2,13 +2,14 @@
 
 |項目|現況|
 |---|---|
-|Current Phase|01 Core Architecture & World Foundation，有條件通過（CONDITIONAL PASS）|
-|Approved Phases|00、01 均有條件通過。Phase 02 待核准|
+|Current Phase|02 道路建造，開發中，待 Unity 與 Mac 驗收|
+|Approved Phases|00、01 均有條件通過。Phase 02 已核准開發|
+|Phase 02|[道路建造與實機驗收](phases/02.md)，四種道路、路網、預覽、雙排 HUD 與 Mac 截圖。雲端核心測試 26/26|
 |Phase 01|[青嶼灣與字體展示](phases/01.md)、固定時鐘、分頻、相機、Mac 觸控板手勢、地形取樣、雙語 HUD、效能監控。M4 Edit Mode 18/18，含 16 項核心、2 項資源。Phase 00 回歸 10/10。[最終驗收報告](phases/Phase01-acceptance.pdf)|
 |Phase 00|環境盤點、Unity 初始檔案、C# 核心、CLI、雲端數值測試、M4 Editor 與 Player 各 85 筆、Edit Mode 10/10（兩種模式各四批 Worker 重疊峰值均為 9）、三種 Burst Inspector 編譯輸出|
 |M4 Diagnostics|M4 Editor 釋放檢查完成 100/100，兩輪 Player 900 秒完成，複測後半段 RSS 僅增加 0.11 MiB|
 |Follow-up|使用者確認主題警告與 Leak Detected 均已消失。原 13 筆配置來源未明，追蹤持續運作記憶體、滑鼠分項及介面縮放，見[複驗結果](phases/01.md#複驗結果)。Phase 00 尚有獨立視覺項目|
 |Known Issues|參閱 [已知限制](KNOWN_ISSUES.md)|
 |Latest Benchmark|[一般](../results/baseline.json) 與 [壓力](../results/stress/baseline.json) 均為 Linux A-CLR。M4 基準及待驗證項目見[階段報告](phases/00.md)|
-|Latest Git Checkpoint|以 `git log -1 -- Assets/Metropolis` 查詢 Phase 01 版本|
-|Next Allowed Actions|持續追蹤已知限制，待明確核准後再進入 Phase 02 道路建設|
+|Latest Git Checkpoint|以 `git log -1 -- Assets/Metropolis` 查詢目前版本|
+|Next Allowed Actions|驗證 Phase 02 的 Unity 匯入、操作和 Mac 獨立版，審查實機截圖並修正|

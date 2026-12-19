@@ -2,12 +2,50 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using Metropolis.Foundation;
+using V = System.Numerics.Vector2;
 
 static class Program
 {
     static void Require(bool condition, string error)
     {
         if (!condition) throw new InvalidOperationException(error);
+    }
+
+    static void CheckRoads(RegionMap map)
+    {
+        var graph=new RoadNetwork(map.Height);
+        var path=new RoadPath();
+        var mesh=new RoadGeometry(map);
+        path.Trace(new V(240,-310),null,new V(240,120),RoadKind.Street,0);
+        Require(graph.Build(path)==RoadError.None && graph.Funds==996560,"Street quote");
+        V junction=new V(240,-120);
+        path.Trace(junction,null,new V(0,-120),RoadKind.Street,0);
+        Require(graph.Build(path)==RoadError.Water && graph.Revision==1,"Water rejection");
+        void Preview()
+        {
+            path.Trace(junction,new V(380,-120),new V(480,50),RoadKind.Boulevard,0);
+            Require(graph.Check(path)==RoadError.None,"Curve preview");
+            mesh.Clear();
+            mesh.Preview(path,false);
+        }
+        var samples=new double[500];
+        for(int i=0;i<50;i++) Preview();
+        long bytes=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<samples.Length;i++)
+        {
+            long start=Stopwatch.GetTimestamp();
+            Preview();
+            samples[i]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
+        bytes=GC.GetAllocatedBytesForCurrentThread()-bytes;
+        Require(bytes==0,"Managed allocations in warmed road preview");
+        Array.Sort(samples);
+        Console.WriteLine($"PASS 500 curve previews, P50 {samples[249]:F3} ms, P95 {samples[474]:F3} ms, P99 {samples[494]:F3} ms, {bytes} B");
+        Require(graph.Build(path)==RoadError.None && graph.Edges.Count==3,"T junction");
+        mesh.Render(graph,false);
+        Require(mesh.Vertices.Count>0 && mesh.Indices.TrueForAll(i=>i>=0 && i<mesh.Vertices.Count),"Road mesh");
+        Require(graph.Undo() && graph.Undo() && graph.Edges.Count==0 && graph.Funds==1000000,"Undo");
+        Console.WriteLine("PASS Jade Inlet road construction, rejection, topology, mesh indices and rollback");
     }
 
     static void Main()
@@ -46,6 +84,7 @@ static class Program
         start = Stopwatch.GetTimestamp();
         var map = new RegionMap();
         ms=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        CheckRoads(map);
         var second = new RegionMap();
         int wet=0, dry=0;
         float min=float.MaxValue, max=float.MinValue;

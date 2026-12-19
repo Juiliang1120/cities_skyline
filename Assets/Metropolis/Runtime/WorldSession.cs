@@ -6,9 +6,12 @@ using UnityEngine.UIElements;
 namespace Metropolis.Foundation
 {
     [DisallowMultipleComponent]
-    public sealed class WorldSession : MonoBehaviour
+    public sealed partial class WorldSession : MonoBehaviour
     {
         [SerializeField] bool typography = false;
+        [SerializeField] bool construction = false;
+        [SerializeField] RoadArt roadArt = new RoadArt();
+        RoadTool roads;
         readonly SimulationClock clock = new SimulationClock();
         readonly TickScheduler scheduler = new TickScheduler();
         GameObject rig;
@@ -42,7 +45,8 @@ namespace Metropolis.Foundation
                 rig.transform.SetParent(transform,false);
                 rig.SetActive(false);
                 region = new RegionMap();
-                land = new Landscape(transform,region);
+                land = new Landscape(transform,region,construction);
+                if(construction) roads=new RoadTool(transform,region,land);
                 orbit = new SurveyCamera(rig.AddComponent<Camera>(),region);
                 // PanelSettings checks its theme during OnEnable, before CreateInstance returns.
                 var template = Resources.Load<PanelSettings>("Atlas/WorldPanel");
@@ -56,13 +60,21 @@ namespace Metropolis.Foundation
 #if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
                 MacGestures.Start();
 #endif
-                ui = new AtlasHud(document,orbit,land.Overview,command,Select);
+                ui = new AtlasHud(document,orbit,land.Overview,command,Select,roads,roadArt);
+                if (construction)
+                {
+                    orbit.Focus(300,-80);
+                    orbit.Zoom(-.28f);
+                    orbit.Move(1,true);
+                }
                 clock.Stepped += scheduler.Dispatch;
                 if (typography) ui.Modal("type");
                 ui.Buttons(clock,lines);
                 ui.Refresh(clock,string.Empty);
                 previous = sampleTime = Now;
                 sampleTick = clock.Tick;
+                if (construction && Array.IndexOf(Environment.GetCommandLineArgs(),"-roadsReview")>=0)
+                    StartCoroutine(ReviewRoads());
             }
             catch
             {
@@ -73,7 +85,12 @@ namespace Metropolis.Foundation
 
         void Select(Vector2 uv)
         {
-            if (!orbit.Pick(uv,out var point)) { Command("clear"); return; }
+            if (reviewing || !orbit.Pick(uv,out var point)) { Command("clear"); return; }
+            if (roads!=null && roads.Active)
+            {
+                if (!ui.Hidden && !ui.IsModal) ui.ClickRoad(point);
+                return;
+            }
             point.y = region.Height(point.x,point.z);
             selection = point;
             land.Select(point);
@@ -82,6 +99,12 @@ namespace Metropolis.Foundation
 
         void Command(string id)
         {
+            if (reviewing) return;
+            if (ui.RoadCommand(id))
+            {
+                if(roads.Active && selection.HasValue) { selection=null; land.Deselect(); ui.Selection(null); }
+                return;
+            }
             if (id == "escape")
                 id = ui.IsModal ? "close" : ui.Hidden ? "hide" : "clear";
             if (ui.IsModal && id != "close" && id != "type" && id != "motion" &&
@@ -105,6 +128,7 @@ namespace Metropolis.Foundation
 
         void Update()
         {
+            if (reviewing) { ui.Resize(); return; }
             long now = Now;
             long elapsed = Math.Max(0,now-previous);
             previous = now;
@@ -120,6 +144,7 @@ namespace Metropolis.Foundation
 #endif
             if (Application.isFocused) orbit.KeyboardInput(dt,command,ui.IsModal);
             orbit.Move(dt);
+            ui.RoadFrame();
             frames++;
             if (now-sampleTime < 250000) return;
             double seconds = (now-sampleTime)*.000001;
@@ -158,10 +183,13 @@ namespace Metropolis.Foundation
 #if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
             MacGestures.Stop();
 #endif
+            StopAllCoroutines();
+            reviewing = false;
             Application.targetFrameRate = priorFrameRate;
             clock.Stepped -= scheduler.Dispatch;
             if (rig) { rig.SetActive(false); Destroy(rig); }
             if (panel) Destroy(panel);
+            roads?.Dispose(); roads=null;
             land?.Dispose();
             land = null;
             region = null;

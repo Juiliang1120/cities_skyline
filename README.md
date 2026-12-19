@@ -1,6 +1,6 @@
 # Project Metropolis
 
-原創城市模擬專案，Phase 01 世界與模擬基礎已獲有條件通過。請先讀[開發規範](AGENTS.md)與[專案狀態](docs/PROJECT_STATUS.md)。
+原創城市模擬專案，目前開發 Phase 02 道路建造。請先讀[開發規範](AGENTS.md)與[專案狀態](docs/PROJECT_STATUS.md)。
 
 ## 各階段驗收報告
 
@@ -9,12 +9,18 @@
 | [Phase 00 最終驗收報告 PDF](docs/phases/Phase00-acceptance.pdf) | 2026-12-18 | 有條件通過，技術測試 10/10，視覺審查待補 | [環境與效能基準](docs/phases/00.md) |
 | [Phase 01 最終驗收報告 PDF](docs/phases/Phase01-acceptance.pdf) | 2026-12-19 | 有條件通過。Edit Mode 28/28，複驗未再出現兩則訊息，持續追蹤記憶體 | [實機紀錄與複驗結果](docs/phases/01.md#複驗結果) |
 
+## Phase 02 · 青嶼灣道路建造（開發中）
+
+1. 用 Unity 6.0（6000.0.85f2）開啟專案，停止播放後選 **Metropolis → Phase 02 → Open Roads**，再按 **▶ Play**。場景為 `Assets/Metropolis/Scenes/Roads.unity`。
+2. 點底部「道路」，在東岸空地試鋪直路，依序點起點和終點。曲線需在兩點間多點一次控制點。懸停縮圖一秒看詳細資料。Esc 逐步取消，城鎮名稱旁的彎箭頭可復原。
+3. **Metropolis → Phase 02 → Build and Review Mac** 會建置並啟動 `Builds/macOS/MetropolisRoads.app`，拍攝七張遊戲畫面。操作、輸出位置和 EditMode 測試見[道路驗收流程](docs/phases/02.md)。目前尚待 Mac 實機審查。
+
 ## Phase 01 · 青嶼灣
 
 1. 先儲存變更並關閉 Unity。GitHub Desktop 選 `cities_skyline` 的 `main`，按 **Fetch origin → Pull origin**。從同一個資料夾用 Unity 6.0（6000.0.85f2）開啟。首次解析 Input System 若要求啟用並重開 Editor，選 Yes。
 2. 在 Mac 螢幕頂端選 **Metropolis → Phase 01 → Open World**，或雙擊 `Assets/Metropolis/Scenes/JadeInlet.unity`。確認左側是 JadeInlet，按 **▶ Play**，切到 **Game**。攝影機與地形在播放時才建立。不需再按 Prepare Benchmark。
 3. 點一下 Game 取得焦點，游標放在地形上。Mac 觸控板**雙指滑動平移、張開放大、捏合縮小**，Option 拖曳旋轉。滑鼠可左鍵拖曳平移、滾輪縮放。點地面或水面再按 F 定位，空白鍵暫停，P 看效能，T 看字體，R 重設視角。切換場景前先停止播放。
-4. **Window → General → Test Runner → EditMode** 執行 `Metropolis.Foundation.Tests` 的 18 項測試。用 **Export Results** 匯出 XML。另可 Run All，連同 Phase 00 應有 28 項。
+4. **Window → General → Test Runner → EditMode** 可執行 **Run All**。用 **Export Results** 匯出 XML。Phase 01 驗收時共 28 項，加入道路測試後預期為 39 項。
 5. 獨立版請選 **Metropolis → Phase 01 → Build Mac World**，輸出到 `Builds/macOS/MetropolisWorld.app`。詳見[完整操作、測試紀錄與追蹤項目](docs/phases/01.md)。
 
 ## Linux 雲端

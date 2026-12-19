@@ -1,5 +1,11 @@
 # 變更紀錄
 
+## Phase 02 · 道路建造（開發中）
+
+- 新增 Roads 場景、直線與貝茲曲線、同高路口、費用與復原，保留原有世界場景。
+- 新增雙排 HUD、原創縮圖、道路剖面、一秒懸停說明及 Sprite 替換欄位。
+- 新增道路測試、[Mac 自動截圖及驗收程序](docs/phases/02.md)，啟用 Unity 內建截圖及圖像轉換模組。
+
 ## Phase 01 · 有條件通過
 
 - 2026-12-19，M4 Edit Mode 通過 28/28。更新[最終驗收報告](docs/phases/Phase01-acceptance.pdf)與 13 筆 Persistent 配置的追查方式。

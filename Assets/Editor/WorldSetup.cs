@@ -13,6 +13,14 @@ internal static class WorldSetup
     const string TypeMenu = "Metropolis/Phase 01/Open Typography";
     const string BuildMenu = "Metropolis/Phase 01/Build Mac World";
 
+    const string Roads = Base + "Roads.unity";
+    const string RoadMenu = "Metropolis/Phase 02/Open Roads";
+    const string RoadBuild = "Metropolis/Phase 02/Build Mac Roads";
+    const string Review = "Metropolis/Phase 02/Build and Review Mac";
+
+    [MenuItem(RoadMenu, true)]
+    [MenuItem(RoadBuild, true)]
+    [MenuItem(Review, true)]
     [MenuItem(OpenMenu, true)]
     [MenuItem(TypeMenu, true)]
     [MenuItem(BuildMenu, true)]
@@ -32,23 +40,43 @@ internal static class WorldSetup
     }
 
     [MenuItem(BuildMenu)]
-    static void Build()
+    static void Build() => BuildPlayer("MetropolisWorld",false,World,Type);
+
+    [MenuItem(RoadMenu)]
+    static void OpenRoads() => Open(Roads);
+
+    [MenuItem(RoadBuild)]
+    static void BuildRoads() => BuildPlayer("MetropolisRoads",false,Roads);
+
+    [MenuItem(Review)]
+    static void ReviewRoads() => BuildPlayer("MetropolisRoads",true,Roads);
+
+    static void BuildPlayer(string name,bool review,params string[] scenes)
     {
         if (!Ready() || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX)
             throw new InvalidOperationException("Switch the active build target to macOS first.");
         EditorUserBuildSettings.SetPlatformSettings("Standalone","OSXUniversal","Architecture","ARM64");
-        const string output = "Builds/macOS/MetropolisWorld.app";
+        if (review && Application.platform!=RuntimePlatform.OSXEditor)
+            throw new InvalidOperationException("Launch the review from the macOS Editor.");
+        string output = "Builds/macOS/"+name+".app";
         Directory.CreateDirectory("Builds/macOS");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-            scenes = new[] { World, Type },
+            scenes = scenes,
             target = BuildTarget.StandaloneOSX,
             locationPathName = output,
             options = BuildOptions.None
         });
         if (report.summary.result != BuildResult.Succeeded)
             throw new InvalidOperationException(report.summary.result.ToString());
-        Debug.Log("Built Phase 01 at " + output);
+        Debug.Log("Built " + output);
+        if (review)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo("/usr/bin/open",
+                "-n \""+Path.GetFullPath(output)+"\" --args -roadsReview") { UseShellExecute=false };
+            using (System.Diagnostics.Process.Start(start)) { }
+            return;
+        }
         EditorUtility.RevealInFinder(Path.GetFullPath(output));
     }
 }

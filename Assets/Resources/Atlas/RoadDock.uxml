@@ -1,0 +1,75 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:VisualElement name="dock">
+    <ui:VisualElement name="roadTray" class="row">
+      <ui:Button name="road0" class="option thumbnail"><ui:VisualElement name="road0Art" picking-mode="Ignore" class="art"/><ui:Label name="road0Caption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="road1" class="option thumbnail"><ui:VisualElement name="road1Art" picking-mode="Ignore" class="art"/><ui:Label name="road1Caption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="road2" class="option thumbnail"><ui:VisualElement name="road2Art" picking-mode="Ignore" class="art"/><ui:Label name="road2Caption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="road3" class="option thumbnail"><ui:VisualElement name="road3Art" picking-mode="Ignore" class="art"/><ui:Label name="road3Caption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="straight" class="option"><ui:VisualElement name="straightArt" picking-mode="Ignore" class="art"/><ui:Label name="straightCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="curve" class="option"><ui:VisualElement name="curveArt" picking-mode="Ignore" class="art"/><ui:Label name="curveCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="snap" class="option"><ui:VisualElement name="snapArt" picking-mode="Ignore" class="art"/><ui:Label name="snapCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="angle" class="option"><ui:VisualElement name="angleArt" picking-mode="Ignore" class="art"/><ui:Label name="angleCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="grid" class="option"><ui:VisualElement name="gridArt" picking-mode="Ignore" class="art"/><ui:Label name="gridCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:VisualElement name="grade">
+        <ui:Label name="gradeTitle"/>
+        <ui:VisualElement class="row">
+          <ui:Button name="lower" class="step"><ui:VisualElement name="lowerArt" picking-mode="Ignore" class="art"/></ui:Button><ui:Label name="level" class="number"/><ui:Button name="raise" class="step"><ui:VisualElement name="raiseArt" picking-mode="Ignore" class="art"/></ui:Button>
+        </ui:VisualElement>
+      </ui:VisualElement>
+      <ui:VisualElement name="quote">
+        <ui:Label name="stage"/><ui:Label name="distance" class="number"/><ui:Label name="cost" class="number money"/>
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="bar" class="row">
+      <ui:VisualElement name="town" class="row side">
+        <ui:VisualElement name="markArt" class="art" picking-mode="Ignore"/><ui:Label name="place"/><ui:Button name="undo" class="utility"><ui:VisualElement name="undoArt" picking-mode="Ignore" class="art"/></ui:Button><ui:Button name="network" class="utility"><ui:VisualElement name="networkArt" picking-mode="Ignore" class="art"/></ui:Button>
+      </ui:VisualElement>
+      <ui:VisualElement name="categories" class="row">
+        <ui:Button name="road" class="category"><ui:VisualElement name="roadArt" picking-mode="Ignore" class="art"/><ui:Label name="roadCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="zones" class="category"><ui:VisualElement name="zonesArt" picking-mode="Ignore" class="art"/><ui:Label name="zonesCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="build" class="category"><ui:VisualElement name="buildArt" picking-mode="Ignore" class="art"/><ui:Label name="buildCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="bus" class="category"><ui:VisualElement name="busArt" picking-mode="Ignore" class="art"/><ui:Label name="busCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="power" class="category"><ui:VisualElement name="powerArt" picking-mode="Ignore" class="art"/><ui:Label name="powerCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="water" class="category"><ui:VisualElement name="waterArt" picking-mode="Ignore" class="art"/><ui:Label name="waterCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="trees" class="category"><ui:VisualElement name="treesArt" picking-mode="Ignore" class="art"/><ui:Label name="treesCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="demo" class="category"><ui:VisualElement name="demoArt" picking-mode="Ignore" class="art"/><ui:Label name="demoCaption" picking-mode="Ignore" /></ui:Button>
+      </ui:VisualElement>
+      <ui:VisualElement name="layers" class="row side">
+        <ui:Button name="lines" class="utility"><ui:VisualElement name="linesArt" picking-mode="Ignore" class="art"/></ui:Button>
+      <ui:Button name="map" class="utility"><ui:VisualElement name="mapArt" picking-mode="Ignore" class="art"/></ui:Button>
+      <ui:Button name="home" class="utility"><ui:VisualElement name="homeArt" picking-mode="Ignore" class="art"/></ui:Button>
+      <ui:Button name="stats" class="utility"><ui:VisualElement name="statsArt" picking-mode="Ignore" class="art"/></ui:Button>
+      <ui:Button name="type" class="utility"><ui:VisualElement name="typeArt" picking-mode="Ignore" class="art"/></ui:Button>
+        <ui:Button name="language" class="utility"/>
+        <ui:Button name="options" class="utility"><ui:VisualElement name="optionsArt" picking-mode="Ignore" class="art"/></ui:Button>
+      </ui:VisualElement>
+    </ui:VisualElement>
+    <ui:VisualElement name="playback" class="row">
+      <ui:VisualElement class="row">
+        <ui:Button name="pause" class="speed"><ui:VisualElement name="pauseArt" picking-mode="Ignore" class="art"/></ui:Button>
+        <ui:Button name="normal" text="1×" class="number speed"/>
+        <ui:Button name="fast" text="2×" class="number speed"/>
+        <ui:Button name="max" text="4×" class="number speed"/>
+        <ui:Label name="time" class="number"/><ui:Label name="date"/>
+      </ui:VisualElement>
+      <ui:VisualElement class="row" name="seasonBlock"><ui:VisualElement name="sunArt" class="art" picking-mode="Ignore"/><ui:Label name="season"/></ui:VisualElement>
+      <ui:VisualElement class="row" name="demand"><ui:Label name="demandTitle"/>
+        <ui:VisualElement class="row demand"><ui:Label name="demand0"/><ui:VisualElement class="track"><ui:VisualElement class="dot demand0"/></ui:VisualElement></ui:VisualElement><ui:VisualElement class="row demand"><ui:Label name="demand1"/><ui:VisualElement class="track"><ui:VisualElement class="dot demand1"/></ui:VisualElement></ui:VisualElement><ui:VisualElement class="row demand"><ui:Label name="demand2"/><ui:VisualElement class="track"><ui:VisualElement class="dot demand2"/></ui:VisualElement></ui:VisualElement><ui:VisualElement class="row demand"><ui:Label name="demand3"/><ui:VisualElement class="track"><ui:VisualElement class="dot demand3"/></ui:VisualElement></ui:VisualElement>
+      </ui:VisualElement>
+      <ui:VisualElement class="row" name="residents"><ui:VisualElement name="peopleArt" class="art" picking-mode="Ignore"/><ui:Label text="0" class="number"/></ui:VisualElement>
+      <ui:VisualElement class="row" name="balance"><ui:VisualElement name="fundsArt" class="art" picking-mode="Ignore"/><ui:Label name="funds" class="number"/></ui:VisualElement>
+      <ui:Label name="totalLength" class="number"/>
+    </ui:VisualElement>
+  </ui:VisualElement>
+  <ui:VisualElement name="roadInfo" picking-mode="Ignore">
+    <ui:VisualElement class="row"><ui:Label name="roadName" class="heading grow"/><ui:Label name="price" class="money"/></ui:VisualElement>
+    <ui:Label name="description" class="multiline"/>
+    <ui:VisualElement name="sectionArt" />
+    <ui:Label name="width" class="number"/>
+    <ui:VisualElement class="row detail"><ui:VisualElement name="laneArt" class="art" picking-mode="Ignore"/><ui:Label name="lanes" class="grow"/><ui:VisualElement name="gaugeArt" class="art" picking-mode="Ignore"/><ui:Label name="limit" class="number"/></ui:VisualElement>
+    <ui:VisualElement class="row detail"><ui:VisualElement name="wrenchArt" class="art" picking-mode="Ignore"/><ui:Label name="upkeep" class="grow"/><ui:Label name="maintenance" class="number"/></ui:VisualElement>
+  </ui:VisualElement>
+  <ui:VisualElement name="measurement" picking-mode="Ignore">
+    <ui:Label name="metres" class="number"/><ui:Label name="reason"/>
+  </ui:VisualElement>
+</ui:UXML>

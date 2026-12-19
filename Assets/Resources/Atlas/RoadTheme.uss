@@ -1,0 +1,87 @@
+#world.roads { font-size: 12px; }
+#world.roads .panel { background-color: rgba(14,20,28,.82); border-color: rgba(255,255,255,.07); }
+#world.roads Button { border-width: 0; background-color: rgba(255,255,255,.05); border-radius: 3px; }
+#world.roads Button:hover { background-color: rgba(255,255,255,.10); }
+#world.roads Button.chosen { background-color: rgba(255,255,255,.19); color: #f3f7f9; }
+#world.roads Button:active { background-color: rgba(255,255,255,.22); }
+#world.roads #mini { bottom: 132px; }
+#world.roads #perf, #world.roads #inspector { top: 14px; }
+#dock { position: absolute; bottom: 0; left: 0; right: 0; align-items: center; }
+#dock, #roadInfo, #measurement { color: #f3f7f9; text-shadow: 0 1px 2px rgba(4,11,16,.9); }
+#world #dock Button {
+    font-size: 12px;
+    height: 32px;
+    padding: 0;
+    margin: 0 2px;
+    background-image: none;
+    background-color: rgba(255,255,255,0);
+    flex-shrink: 0;
+}
+#world #dock Button:hover { background-color: rgba(255,255,255,.10); }
+#world #dock Button.chosen { background-color: rgba(255,255,255,.19); }
+#world #dock Button:disabled { opacity: .59; }
+#dock #bar, #dock #playback {
+    width: 100%;
+    height: 40px;
+    position: relative;
+    left: auto; right: auto; bottom: auto; top: auto;
+    background-color: rgba(14,20,28,.54);
+    padding: 0 12px;
+    justify-content: space-between;
+}
+#dock #playback { height: 30px; background-color: rgba(14,20,28,.63); }
+#dock .side { width: 24%; }
+#dock #layers { position: relative; top: auto; left: auto; justify-content: flex-end; }
+.art { width: 18px; height: 18px; flex-shrink: 0; -unity-background-scale-mode: scale-to-fit; }
+#markArt { width: 32px; height: 24px; margin-right: 10px; }
+#place { margin-right: 18px; font-size: 13px; }
+#world #dock .utility { width: 32px; }
+#world #dock .category { width: 90px; }
+#dock .category .art { width: 22px; height: 22px; margin-right: 6px; }
+#world #dock .speed { width: 30px; height: 22px; }
+#time { width: 54px; margin-left: 14px; }
+#date { width: 90px; }
+#dock #playback .art { margin-right: 7px; }
+#dock #playback #pauseArt { margin-right: 0; }
+#funds { min-width: 98px; }
+#totalLength { min-width: 74px; -unity-text-align: middle-right; }
+.demand { margin-left: 14px; }
+.track { background-color: rgba(3,8,15,.5); margin-left: 4px; width: 43px; height: 5px; border-radius: 2px; }
+.dot { width: 4px; height: 5px; border-radius: 2px; }
+.demand0 { background-color: #92d799; }
+.demand1 { background-color: #84c8f1; }
+.demand2 { background-color: #e7c178; }
+.demand3 { background-color: #d09aff; }
+#roadTray { height: 56px; width: 752px; padding: 0 6px; background-color: rgba(14,20,28,.55); border-radius: 4px 4px 0 0; }
+#world #dock .option { width: 42px; height: 46px; font-size: 11px; flex-direction: column; }
+#world #dock .option .art { margin-bottom: 3px; }
+#world #dock .thumbnail { width: 72px; height: 50px; }
+#world #dock .thumbnail .art { width: 64px; height: 31px; margin-bottom: 0; }
+#grade { width: 95px; align-items: center; }
+#world #dock .step { width: 21px; height: 22px; }
+#level { width: 40px; -unity-text-align: middle-center; }
+#quote { width: 110px; align-items: center; }
+.money { color: #a6ebbd; }
+#cost { margin-top: 4px; font-size: 11px; }
+#roadInfo {
+    position: absolute; bottom: 138px; width: 312px;
+    padding: 10px 14px;
+    background-color: rgba(12,22,30,.88);
+    border-radius: 5px;
+}
+#world #roadInfo #roadName { font-size: 15px; }
+#description { margin-top: 5px; color: #dce6ea; }
+#sectionArt { width: 268px; height: 58px; align-self: center; -unity-background-scale-mode: scale-to-fit; margin-top: 4px; }
+#width { -unity-text-align: middle-center; color: #cedcdc; }
+.detail { height: 26px; }
+.detail .art { width: 16px; height: 16px; margin-right: 7px; }
+#measurement { position: absolute; font-size: 13px; color: white; text-shadow: 0 1px 3px #091522; }
+#reason { color: #ff9c8c; }
+#world.compact #dock .category { width: 56px; }
+#world.compact #dock .category Label { display: none; }
+#world.compact #dock .category .art { margin-right: 0; }
+#world.compact #dock .utility { width: 27px; }
+#world.compact #seasonBlock { display: none; }
+#world.compact .track { width: 28px; }
+#world.compact .demand { margin-left: 7px; }
+#world.compact #dock .side { width: 24%; }

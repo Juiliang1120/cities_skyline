@@ -38,6 +38,28 @@ namespace Metropolis.Foundation.Tests
         }
 
         [Test]
+        public void RoadDockAndPreviewResourcesAreAvailable()
+        {
+            var tree=Resources.Load<VisualTreeAsset>("Atlas/RoadDock");
+            Assert.IsNotNull(tree);
+            Assert.IsNotNull(Resources.Load<StyleSheet>("Atlas/RoadTheme"));
+            var dock=tree.CloneTree();
+            foreach(var id in new[]{"road","demo","undo","network","straight","curve","angle","grid","snap","raise","lower"})
+                Assert.IsNotNull(dock.Q<Button>(id),id);
+            for(int i=0;i<4;i++)
+            {
+                Assert.IsNotNull(dock.Q<Button>("road"+i));
+                Assert.IsNotNull(Resources.Load<Texture2D>("RoadIcons/road"+i));
+                Assert.IsNotNull(Resources.Load<Texture2D>("RoadIcons/section"+i));
+            }
+            var shader=Resources.Load<Shader>("Atlas/Road");
+            Assert.IsNotNull(shader);
+            Assert.IsFalse(ShaderUtil.ShaderHasError(shader));
+            var font=Resources.Load<Font>("Fonts/NotoSansTC");
+            foreach(char c in "林蔭大道辦適合市區幹道可減少空氣污染") Assert.IsTrue(font.HasCharacter(c),c.ToString());
+        }
+
+        [Test]
         public void TerrainShaderAndTypefaceResourcesAreAvailable()
         {
             var shader = Resources.Load<Shader>("Atlas/Coast");

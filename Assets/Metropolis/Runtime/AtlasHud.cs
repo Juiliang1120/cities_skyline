@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Metropolis.Foundation
 {
-    internal sealed class AtlasHud
+    internal sealed partial class AtlasHud
     {
         readonly VisualElement root;
         readonly Dictionary<string, Button> tools = new Dictionary<string, Button>();
@@ -29,12 +29,17 @@ namespace Metropolis.Foundation
 
         string L(string en, string tc) => chinese ? tc : en;
         void Text(string id, string en, string tc) => labels[id].text = L(en,tc);
-        void Tool(string id, string en, string tc) => tools[id].text = L(en,tc);
+        void Tool(string id, string en, string tc)
+        {
+            if(roads!=null && tools[id].Q(id+"Art")!=null) tools[id].tooltip=L(en,tc);
+            else tools[id].text=L(en,tc);
+        }
         void Show(string id, bool visible) => root.Q(id).style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         void Active(string id, bool value) => tools[id].EnableInClassList("chosen",value);
 
-        public AtlasHud(UIDocument doc, SurveyCamera camera, Texture2D mini, Action<string> send, Action<Vector2> select)
+        public AtlasHud(UIDocument doc, SurveyCamera camera, Texture2D mini, Action<string> send, Action<Vector2> select, RoadTool editor, RoadArt icons)
         {
+            roads=editor; art=icons;
             command = send;
             orbit = camera;
             pick = select;
@@ -44,6 +49,7 @@ namespace Metropolis.Foundation
             Resources.Load<VisualTreeAsset>("Atlas/World").CloneTree(tree);
             root = tree.Q("world");
             root.styleSheets.Add(Resources.Load<StyleSheet>("Atlas/Theme"));
+            if(roads!=null) InstallDock();
             chinese = Application.systemLanguage == SystemLanguage.ChineseTraditional ||
                 Application.systemLanguage == SystemLanguage.Chinese;
             foreach (var label in root.Query<Label>().ToList())
@@ -76,11 +82,12 @@ namespace Metropolis.Foundation
 #endif
                 orbit.Zoom(e.delta.y*.047f);
             });
-            root.Q("mark").generateVisualContent += ctx => Glyphs.Draw(ctx,Glyphs.Mark);
-            tools["pause"].generateVisualContent += ctx => Glyphs.Draw(ctx,Glyphs.Pause);
+            if(roads==null) root.Q("mark").generateVisualContent += ctx => Glyphs.Draw(ctx,Glyphs.Mark);
+            if(roads==null) tools["pause"].generateVisualContent += ctx => Glyphs.Draw(ctx,Glyphs.Pause);
             Show("perf",false);
             Show("inspector",false);
-            Active("map",true);
+            if(roads==null) Active("map",true);
+            else BindRoadControls();
             Modal(null);
             Localize();
             Resize();
@@ -172,7 +179,7 @@ namespace Metropolis.Foundation
         void Localize()
         {
             Text("place","Jade Inlet","青嶼灣");
-            Text("mode","Terrain survey","地形勘查");
+            if(roads==null) Text("mode","Terrain survey","地形勘查");
             Tool("lines","Contours · 10 m","等高線 · 10 m");
             Tool("home","Reset view","重設視角");
             Tool("map","Minimap","小地圖");
@@ -182,29 +189,34 @@ namespace Metropolis.Foundation
             Tool("options","Settings","設定");
             Tool("focus","Focus  ·  F","定位  ·  F");
             Text("perfTitle","PERFORMANCE   /   REAL TIME","即時效能");
+            if(roads==null)
+            {
 #if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
             if (MacGestures.Active)
                 Text("instructions","Two fingers to pan    ·    Pinch to zoom    ·    Option + drag to orbit","雙指滑動平移    ·    捏合縮放    ·    Option 拖曳旋轉");
             else
 #endif
                 Text("instructions","Drag to pan    ·    Right drag to orbit    ·    Scroll to zoom","拖曳平移    ·    右鍵旋轉    ·    捲動縮放");
+            }
             Text("scaleLabel","Interface scale","介面縮放");
             Text("senseLabel","Camera sensitivity","攝影機靈敏度");
             Text("motionLabel","Reduce motion","減少動態效果");
             Text("keys","WASD  Pan     Q / E  Rotate     R  Reset     F  Focus\nSpace  Pause     G  Contours     P  Performance     H  Hide HUD\nT  Type samples     Esc  Close     Option + drag  Orbit\nSelect a point within the central 2.048 km square.",
                 "WASD  平移     Q / E  旋轉     R  重設     F  定位\n空白鍵  暫停     G  等高線     P  效能     H  隱藏介面\nT  字體展示     Esc  關閉     Option + 拖曳  旋轉\n可在中央邊長 2.048 公里的範圍內選取地點。");
+            if(roads!=null) LocalizeDock();
             tools["language"].EnableInClassList("number",chinese);
             foreach (var label in root.Query<Label>().ToList()) Apply(label);
             foreach (var button in tools.Values) Apply(button);
             void Apply(TextElement e)
             {
-                if (e.ClassListContains("debug")) StyleText(e,"OverpassMono",400);
+                if (e.ClassListContains("debug") || (roads!=null && e is Label && e.ClassListContains("number")))
+                    StyleText(e,"OverpassMono",400);
                 else
                 {
                     bool tc = e == tools["language"] ? !chinese : chinese && !e.ClassListContains("number");
                     int weight = e.ClassListContains("heading") || e.ClassListContains("title") ? 600 :
                         e is Button || e.ClassListContains("number") ? 500 : 400;
-                    StyleText(e,tc ? "NotoSansTC" : "Overpass",weight);
+                    StyleText(e,tc ? "NotoSansTC" : "Overpass",roads!=null && tc ? 500 : weight);
                 }
             }
             displayedMinute = -1;
@@ -266,8 +278,9 @@ namespace Metropolis.Foundation
             width = Screen.width; height = Screen.height;
             if (width <= 0 || height <= 0) return;
             float fit = Mathf.Min(width/960f,height/620f);
-            panel.scale = Mathf.Min(fit, Mathf.Max(.8f,height/860f)*scale/100f);
-            Show("hint",!Hidden && width/panel.scale >= 1152);
+            panel.scale = Mathf.Min(fit, Mathf.Max(.8f,height/(roads==null?860f:1080f))*scale/100f);
+            if(roads==null) Show("hint",!Hidden && width/panel.scale >= 1152);
+            else { root.EnableInClassList("compact",width/panel.scale<1400); DismissInfo(); }
         }
 
         void Preferences()
@@ -309,10 +322,11 @@ namespace Metropolis.Foundation
 
         void ShowHud()
         {
-            foreach (string id in new[]{"bar","layers","playback"}) Show(id,!Hidden);
+            if(roads!=null) Show("dock",!Hidden);
+            else foreach (string id in new[]{"bar","layers","playback"}) Show(id,!Hidden);
             Show("perf",Stats && !Hidden);
             Show("mini",tools["map"].ClassListContains("chosen") && !Hidden);
-            Show("hint",!Hidden && width/panel.scale >= 1152);
+            if(roads==null) Show("hint",!Hidden && width/panel.scale >= 1152);
             Show("inspector",!Hidden && selected.HasValue);
         }
 
@@ -339,6 +353,16 @@ namespace Metropolis.Foundation
             tools["pause"].tooltip = clock.Paused ? L("Resume","繼續") : L("Pause","暫停");
         }
 
+        static readonly string[] Seasons={"Winter","Spring","Summer","Autumn"};
+        static readonly string[] SeasonsTC={"冬季","春季","夏季","秋季"};
+
+        public bool RoadCommand(string id)
+        {
+            if(roads==null || IsModal || Hidden || !roads.Command(id)) return false;
+            DismissInfo(); UpdateTools();
+            return true;
+        }
+
         public void Refresh(SimulationClock clock, string metrics)
         {
             if (Hidden) return;
@@ -347,7 +371,14 @@ namespace Metropolis.Foundation
             {
                 displayedMinute = minute;
                 long day = 1 + minute / 1440;
-                labels["date"].text = chinese ? $"第 {day} 天" : $"Day {day}";
+                if(roads==null) labels["date"].text = chinese ? $"第 {day} 天" : $"Day {day}";
+                else
+                {
+                    var date=new DateTime(2026,4,1).AddDays(day-1);
+                    labels["date"].text=chinese?$"{date.Year} 年 {date.Month} 月":date.ToString("MMM yyyy",System.Globalization.CultureInfo.InvariantCulture);
+                    int season=(date.Month%12)/3;
+                    Text("season",Seasons[season],SeasonsTC[season]);
+                }
                 labels["time"].text = $"{minute/60%24:00}:{minute%60:00}";
             }
             cursor.style.left = RegionMap.ToMap(orbit.Center.x)*152-6;

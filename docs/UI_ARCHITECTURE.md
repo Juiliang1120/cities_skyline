@@ -11,3 +11,9 @@ WorldSession 在啟用時複製已連結 Runtime.tss 的 Atlas/WorldPanel，再�
 MacGestures 在場景啟用時透過 C# 呼叫 AppKit 的 NSEvent 本機監看 API，僅觀察目前程式的 ScrollWheel 與 Magnify。原事件照常傳遞。只在停用監看時使用 UI Toolkit 的滾輪縮放，以免套用兩次。退出場景或 Editor 刷新組件前移除監看。無需另外安裝套件。
 
 MapGestures 匯總每幀輸入。精細且帶手勢階段或慣性階段的捲動轉為雙軸平移，無階段的滾輪用於縮放。放大手勢優先於同幀的慣性。AtlasHud 每幀取出並清空輸入，確認視窗焦點與面板命中，再交由 SurveyCamera 依目前方向、俯角和視距換算位移。縮放以視距變化量調整中心，避免抵達視距上下限後繼續漂移。
+
+## Phase 02 · 道路工具
+
+Roads 場景透過 WorldSession 的 construction 欄位啟用 RoadTool。AtlasHud 保留既有地圖表面與設定，在註冊事件前替換底座，載入 [RoadDock.uxml](../Assets/Resources/Atlas/RoadDock.uxml) 和 RoadTheme。按鈕指令傳給 RoadTool，網路版本改變時刷新餘額和總長。滑入道路縮圖後依真實時間等待一秒顯示剖面，滑出、切換工具、開啟設定或視窗失焦時收起。
+
+在 Roads 根物件的 World Session → Road Art 可指派 Sprite。road0 至 road3 依序對應巷道、雙向二車道、四車道、林蔭大道，section0 至 section3 對應橫剖面。空欄由 Resources/RoadIcons 的原創圖示或按鈕文字補足。
