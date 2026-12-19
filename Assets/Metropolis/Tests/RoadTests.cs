@@ -115,10 +115,267 @@ namespace Metropolis.Foundation.Tests
             Assert.IsTrue(mesh.Vertices.Count>0 && mesh.Indices.Count%3==0);
             Assert.IsTrue(mesh.Indices.All(i=>i>=0 && i<mesh.Vertices.Count));
             Assert.IsTrue(mesh.Vertices.All(v=>Math.Abs(v.Y)<500 && Math.Abs(v.Point.X)<=1024 && Math.Abs(v.Point.Y)<=1024));
+            // Match the mixed-width T in the Player review, including the
+            // absence of markings on the west side where no road exists.
+            var stripes=Crosswalks(mesh,map).Select(q=>q-new V(240,-120)).ToArray();
+            Assert.IsTrue(stripes.Any(q=>q.Y>16));
+            Assert.IsTrue(stripes.Any(q=>q.Y< -16));
+            Assert.IsTrue(stripes.Any(q=>q.X>16));
+            Assert.IsFalse(stripes.Any(q=>q.X< -16));
             Assert.IsTrue(g.Undo() && g.Undo());
             mesh.Render(g,false);
             Assert.IsEmpty(mesh.Vertices);
             Assert.IsEmpty(mesh.Indices);
+        }
+
+        static void Add(RoadNetwork graph,RoadKind kind,V a,V b,V? control=null,int level=0)
+        {
+            var path=new RoadPath();
+            path.Trace(a,control,b,kind,level);
+            Assert.AreEqual(RoadError.None,graph.Build(path));
+        }
+
+        static readonly RoadKind[] Kinds={RoadKind.Alley,RoadKind.Street,RoadKind.Avenue,RoadKind.Boulevard};
+
+        [TestCaseSource(nameof(Kinds))]
+        public void ThreeSeparateBuildsMatchOneContinuousRoad(RoadKind kind)
+        {
+            // Construct the middle first, reversed, so iteration order and
+            // drawing direction cannot accidentally define the stripe phase.
+            var g=Flat();
+            V a=new V(-100,0), b=new V(-28,0), c=new V(38,0), d=new V(100,0);
+            Add(g,kind,c,b,level:3);
+            Add(g,kind,a,b,level:3);
+            Add(g,kind,d,c,level:3);
+            var single=Flat();
+            Add(single,kind,a,d,level:3);
+            var terrain=new RegionMap();
+            var expected=new RoadGeometry(terrain);
+            var actual=new RoadGeometry(terrain);
+            expected.Render(single,false);
+            actual.Render(g,false);
+            Assert.AreEqual(3,g.Edges.Count);
+            Assert.AreEqual(single.Funds,g.Funds);
+            Assert.IsTrue(expected.Indices.SequenceEqual(actual.Indices));
+            Assert.AreEqual(expected.Vertices.Count,actual.Vertices.Count);
+            for(int i=0;i<expected.Vertices.Count;i++)
+            {
+                var x=expected.Vertices[i];
+                var y=actual.Vertices[i];
+                if(x.Rgb!=y.Rgb || V.Distance(x.Point,y.Point)>.001f || Math.Abs(x.Y-y.Y)>.001f)
+                    Assert.Fail("Mismatch at vertex "+i);
+            }
+            Assert.IsTrue(g.Undo());
+            Assert.AreEqual(2,g.Edges.Count);
+            actual.Render(g,false);
+            Assert.IsTrue(actual.Vertices.All(v=>v.Point.X<=c.X+2));
+        }
+
+        // A seam is shared when triangles on both sides reference the same
+        // vertex. Coincident end caps would leave two separate sets of indices.
+        static void AssertSharedProfile(RoadGeometry mesh,RoadKind kind,V direction)
+        {
+            var sides=new int[mesh.Vertices.Count];
+            for(int j=0;j<mesh.Indices.Count;j+=3)
+            {
+                int mask=0;
+                for(int k=0;k<3;k++)
+                {
+                    float along=V.Dot(mesh.Vertices[mesh.Indices[j+k]].Point,direction);
+                    if(along<-.05f) mask|=1;
+                    if(along>.05f) mask|=2;
+                }
+                for(int k=0;k<3;k++) sides[mesh.Indices[j+k]]|=mask;
+            }
+            bool Shared(int color,int side=0) =>
+                mesh.Vertices.Where((v,i)=>sides[i]==3 && v.Rgb==color &&
+                    (side==0 || V.Dot(v.Point,new V(-direction.Y,direction.X))*side>0)).Any();
+            Assert.IsTrue(Shared(0x555e63),"asphalt");
+            foreach(int side in new[]{-1,1})
+            {
+                Assert.IsTrue(Shared(0xc9c8bb,side),"sidewalk "+side);
+                Assert.IsTrue(Shared(0xf5f2df,side),"edge stripe "+side);
+            }
+            if(kind==RoadKind.Boulevard) Assert.IsTrue(Shared(0x80a361),"median");
+            if(kind==RoadKind.Avenue) Assert.IsTrue(Shared(0xf5cd80),"centre line");
+        }
+
+        [TestCaseSource(nameof(Kinds))]
+        public void CurveExtensionSharesPavementAndCurbs(RoadKind kind)
+        {
+            var g=Flat();
+            Add(g,kind,new V(-90,-30),V.Zero,new V(-40,0));
+            Add(g,kind,new V(75,78),V.Zero,new V(34,45));
+            var mesh=new RoadGeometry(new RegionMap());
+            mesh.Render(g,false);
+            V incoming=g.Paths[0].Tangent(g.Paths[0].Length);
+            V outgoing=-g.Paths[1].Tangent(g.Paths[1].Length);
+            AssertSharedProfile(mesh,kind,V.Normalize(incoming+outgoing));
+            AssertPavementFaces(mesh);
+        }
+
+        [TestCaseSource(nameof(Kinds))]
+        public void ReversedRightAngleHasContinuousInsideAndOutsideEdges(RoadKind kind)
+        {
+            var terrain=new RegionMap();
+            var mesh=new RoadGeometry(terrain);
+            foreach(int turn in new[]{-1,1})
+            {
+                foreach(float length in new[]{80f,(float)RoadSpec.Get(kind).Width})
+                {
+                    var g=Flat();
+                    Add(g,kind,new V(-length,0),V.Zero);
+                    Add(g,kind,new V(0,turn*length),V.Zero);
+                    mesh.Render(g,false);
+                    AssertSharedProfile(mesh,kind,V.Normalize(new V(1,turn)));
+                    float w=RoadSpec.Get(kind).Width*.5f;
+                    foreach(int side in new[]{-1,1})
+                    {
+                        V corner=new V(-turn*side*w,side*w);
+                        Assert.IsTrue(mesh.Vertices.Any(v=>v.Rgb==0xc9c8bb && V.Distance(v.Point,corner)<.001f));
+                    }
+                    Assert.IsEmpty(Crosswalks(mesh,terrain));
+                    AssertPavementFaces(mesh);
+                }
+
+                // Even a short return bend needs consistently wound faces.
+                float leg=RoadSpec.Get(kind).Width+1;
+                var tight=Flat();
+                Add(tight,kind,new V(-leg,0),V.Zero);
+                Add(tight,kind,V.Zero,V.Normalize(new V(-1,turn))*leg);
+                mesh.Render(tight,false);
+                AssertPavementFaces(mesh);
+            }
+        }
+
+        static void AssertPavementFaces(RoadGeometry mesh)
+        {
+            for(int j=0;j<mesh.Indices.Count;j+=3)
+            {
+                var a=mesh.Vertices[mesh.Indices[j]];
+                if(a.Rgb!=0x555e63 && a.Rgb!=0xc9c8bb && a.Rgb!=0x80a361) continue;
+                V b=mesh.Vertices[mesh.Indices[j+1]].Point-a.Point;
+                V c=mesh.Vertices[mesh.Indices[j+2]].Point-a.Point;
+                // Upward-facing triangles wind clockwise in the XZ projection.
+                if(!(b.X*c.Y-b.Y*c.X<0)) Assert.Fail("Collapsed or folded triangle "+j/3);
+            }
+        }
+
+        [TestCaseSource(nameof(Kinds))]
+        public void ClosedLoopHasNoCapsOrMedianBreaks(RoadKind kind)
+        {
+            var g=Flat();
+            var corners=new[]{V.Zero,new V(100,0),new V(100,100),new V(0,100)};
+            for(int i=0;i<4;i++)
+            {
+                V a=corners[i], b=corners[(i+1)%4];
+                if(i%2==0) Add(g,kind,a,b,level:3);
+                else Add(g,kind,b,a,level:3);
+            }
+            var mesh=new RoadGeometry(new RegionMap());
+            mesh.Render(g,false);
+            Assert.AreEqual(4,g.Nodes.Count);
+            Assert.IsTrue(g.Nodes.All(n=>n.Degree==2));
+            float w=RoadSpec.Get(kind).Width*.5f;
+            foreach(var corner in corners)
+            {
+                var normal=new V(corner.X==0 ? -1 : 1,corner.Y==0 ? -1 : 1);
+                foreach(int side in new[]{-1,1})
+                {
+                    V end=corner+normal*(side*w);
+                    Assert.IsTrue(mesh.Vertices.Any(v=>v.Rgb==0xc9c8bb && V.Distance(v.Point,end)<.001f));
+                }
+                if(kind==RoadKind.Boulevard)
+                    Assert.IsTrue(mesh.Vertices.Any(v=>v.Rgb==0x80a361 && V.Distance(v.Point,corner)<3));
+                if(kind==RoadKind.Avenue)
+                    Assert.IsTrue(mesh.Vertices.Any(v=>v.Rgb==0xf5cd80 && V.Distance(v.Point,corner)<.3f));
+            }
+            // A 400 m raised ring has two outer side walls per 2 m step and no end walls.
+            Assert.AreEqual(2*200*2,mesh.Vertices.Count(v=>v.Rgb==0x585447));
+            Assert.IsTrue(mesh.Vertices.All(v=>Math.Abs(v.Y)<500));
+            Assert.IsTrue(mesh.Indices.All(i=>i>=0 && i<mesh.Vertices.Count));
+            AssertPavementFaces(mesh);
+
+            // Two bends compete for the same short leg on a compact loop.
+            var compact=Flat();
+            for(int i=0;i<4;i++)
+                Add(compact,kind,corners[i]*(2*w/100),corners[(i+1)%4]*(2*w/100));
+            mesh.Render(compact,false);
+            AssertPavementFaces(mesh);
+        }
+
+        // Crosswalk paint sits 0.21 m above the road surface, distinct from
+        // the lower lane and edge markings that share the same colour.
+        static V[] Crosswalks(RoadGeometry mesh,RegionMap terrain) =>
+            mesh.Vertices.Where(v=>v.Rgb==0xf5f2df &&
+                Math.Abs(v.Y-terrain.Surface(v.Point.X,v.Point.Y)-.49f)<.001f)
+                .Select(v=>v.Point).ToArray();
+
+        [Test]
+        public void AddingBranchRestoresCrossingsAndUndoRejoins(
+            [Values(RoadKind.Alley,RoadKind.Street,RoadKind.Avenue,RoadKind.Boulevard)] RoadKind kind,
+            [Values(false,true)] bool through)
+        {
+            var g=Flat();
+            Add(g,kind,new V(-100,0),V.Zero);
+            Add(g,kind,V.Zero,new V(100,0));
+            var terrain=new RegionMap();
+            var mesh=new RoadGeometry(terrain);
+            mesh.Render(g,false);
+            Assert.IsEmpty(Crosswalks(mesh,terrain));
+            var prior=mesh.Vertices.ToArray();
+            int budget=g.Funds;
+            Add(g,kind,new V(0,through ? -100 : 0),new V(0,100));
+            mesh.Render(g,false);
+            Assert.AreEqual(through ? 4 : 3,g.Nodes.Single(n=>n.Point==V.Zero).Degree);
+            float w=RoadSpec.Get(kind).Width*.5f;
+            Assert.IsFalse(mesh.Vertices.Any(v=>(v.Rgb==0xf5cd80 || v.Rgb==0x80a361) && v.Point.Length()<w));
+            var stripes=Crosswalks(mesh,terrain);
+            foreach(V arm in new[]{V.UnitX,-V.UnitX,V.UnitY,-V.UnitY})
+            {
+                var paint=stripes.Where(p=>V.Dot(p,arm)>w).ToArray();
+                if(!through && arm==-V.UnitY) { Assert.IsEmpty(paint); continue; }
+                var lateral=paint.Select(p=>V.Dot(p,new V(-arm.Y,arm.X))).Distinct().ToArray();
+                Assert.GreaterOrEqual(lateral.Length,8,"Missing stripes on "+arm);
+                Assert.IsTrue(lateral.Min()<-w*.5f && lateral.Max()>w*.5f,"Crosswalk width on "+arm);
+            }
+            Assert.IsTrue(g.Undo());
+            mesh.Render(g,false);
+            Assert.IsTrue(prior.SequenceEqual(mesh.Vertices));
+            Assert.AreEqual(budget,g.Funds);
+        }
+
+        [TestCaseSource(nameof(Kinds))]
+        public void DemolishingMiddlePieceKeepsOriginalPathsAndPerBuildPrices(RoadKind kind)
+        {
+            var g=Flat();
+            V a=new V(-91.25f,0), b=V.Zero, c=new V(57.125f,0), d=new V(123.375f,0);
+            Add(g,kind,a,b);
+            Add(g,kind,c,b);
+            Add(g,kind,c,d);
+            int rate=RoadSpec.Get(kind).PerMetre;
+            int paid=(int)(Math.Ceiling(91.25*rate)+Math.Ceiling(57.125*rate)+Math.Ceiling(66.25*rate));
+            var mesh=new RoadGeometry(new RegionMap());
+            var originals=g.Paths.ToArray();
+            mesh.Render(g,false);
+            var joined=mesh.Vertices.ToArray();
+            Assert.AreEqual(1000000-paid,g.Funds);
+            var middle=g.Nearest(new V(27,0),2,out _,out _,false);
+            Assert.AreSame(originals[1],middle);
+            Assert.IsTrue(g.Remove(middle));
+            mesh.Render(g,false);
+            Assert.AreEqual(1000000-paid,g.Funds);
+            Assert.AreEqual(2,g.Edges.Count);
+            Assert.AreSame(originals[0],g.Paths[0]);
+            Assert.AreSame(originals[2],g.Paths[1]);
+            Assert.IsFalse(mesh.Vertices.Any(v=>v.Point.X>2 && v.Point.X<55));
+            Assert.IsTrue(g.Undo());
+            mesh.Render(g,false);
+            Assert.IsTrue(originals.SequenceEqual(g.Paths));
+            Assert.IsTrue(joined.SequenceEqual(mesh.Vertices));
+            Assert.AreEqual(1000000-paid,g.Funds);
+            Assert.IsTrue(g.Undo());
+            Assert.AreEqual(1000000-paid+originals[2].Cost,g.Funds);
         }
 
         [Test] public void SnappingRespectsGridAndLocalAxis()

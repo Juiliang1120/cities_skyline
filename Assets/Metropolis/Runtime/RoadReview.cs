@@ -68,6 +68,31 @@ namespace Metropolis.Foundation
                 yield return Capture(folder,"07-network");
                 ui.Handle("language");
                 ui.RoadCommand("network");
+                // Independent extensions on the east plateau. Keep the T junction
+                // intact and leave the whole route available for manual inspection.
+                ui.RoadCommand("road");
+                int before=roads.Network.Paths.Count;
+                for(int i=0;i<4;i++)
+                {
+                    float z=-80-52*i;
+                    ui.RoadCommand("road"+i);
+                    ui.RoadCommand("straight");
+                    Click(Point(685,z)); Click(Point(756,z));
+                    Click(Point(756,z)); Click(Point(818,z));
+                    ui.RoadCommand("curve");
+                    Click(Point(818,z)); Click(Point(865,z)); Click(Point(910,z+24));
+                    if(roads.Network.Paths.Count!=before+3*(i+1))
+                        throw new InvalidOperationException("Road extension failed: "+roads.Kind+" "+roads.Error);
+                }
+                ui.RoadCommand("road");
+                orbit.Reset();
+                orbit.Focus(798,-174);
+                orbit.Zoom(-.8f);
+                orbit.Zoom(-.35f);
+                orbit.Drag(new Vector2(-18/.27f,-28/.22f),Screen.height,true);
+                orbit.Move(1,true);
+                ui.Refresh(clock,string.Empty);
+                yield return Capture(folder,"08-continuations");
                 Debug.Log("Road review captured: "+folder);
                 Application.OpenURL(new Uri(folder+Path.DirectorySeparatorChar).AbsoluteUri);
             }
