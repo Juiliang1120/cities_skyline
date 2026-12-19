@@ -1,13 +1,13 @@
 # Project Metropolis
 
-原創城市模擬專案，目前開發 Phase 01 的世界與模擬基礎。請先讀[開發規範](AGENTS.md)與[專案狀態](docs/PROJECT_STATUS.md)。
+原創城市模擬專案，Phase 01 世界與模擬基礎已獲有條件通過。請先讀[開發規範](AGENTS.md)與[專案狀態](docs/PROJECT_STATUS.md)。
 
 ## 各階段驗收報告
 
 | 驗收報告 | 驗收日期 | 結果 | 詳細紀錄 |
 |---|---|---|---|
 | [Phase 00 最終驗收報告 PDF](docs/phases/Phase00-acceptance.pdf) | 2026-12-18 | 有條件通過，技術測試 10/10，視覺審查待補 | [環境與效能基準](docs/phases/00.md) |
-| [Phase 01 驗收紀錄 PDF](docs/phases/Phase01-acceptance.pdf) | 2026-12-19 | Edit Mode 28/28。已確認畫面與操作，資源釋放待複驗 | [實機紀錄與複驗流程](docs/phases/01.md#複驗流程) |
+| [Phase 01 最終驗收報告 PDF](docs/phases/Phase01-acceptance.pdf) | 2026-12-19 | 有條件通過。Edit Mode 28/28，複驗未再出現兩則訊息，持續追蹤記憶體 | [實機紀錄與複驗結果](docs/phases/01.md#複驗結果) |
 
 ## Phase 01 · 青嶼灣
 
@@ -15,7 +15,7 @@
 2. 在 Mac 螢幕頂端選 **Metropolis → Phase 01 → Open World**，或雙擊 `Assets/Metropolis/Scenes/JadeInlet.unity`。確認左側是 JadeInlet，按 **▶ Play**，切到 **Game**。攝影機與地形在播放時才建立。不需再按 Prepare Benchmark。
 3. 點一下 Game 取得焦點，游標放在地形上。Mac 觸控板**雙指滑動平移、張開放大、捏合縮小**，Option 拖曳旋轉。滑鼠可左鍵拖曳平移、滾輪縮放。點地面或水面再按 F 定位，空白鍵暫停，P 看效能，T 看字體，R 重設視角。切換場景前先停止播放。
 4. **Window → General → Test Runner → EditMode** 執行 `Metropolis.Foundation.Tests` 的 18 項測試。用 **Export Results** 匯出 XML。另可 Run All，連同 Phase 00 應有 28 項。
-5. 獨立版請選 **Metropolis → Phase 01 → Build Mac World**，輸出到 `Builds/macOS/MetropolisWorld.app`。詳見[完整操作、測試紀錄與待驗收清單](docs/phases/01.md)。
+5. 獨立版請選 **Metropolis → Phase 01 → Build Mac World**，輸出到 `Builds/macOS/MetropolisWorld.app`。詳見[完整操作、測試紀錄與追蹤項目](docs/phases/01.md)。
 
 ## Linux 雲端
 
