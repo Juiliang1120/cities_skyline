@@ -1,6 +1,6 @@
 # UI Toolkit 架構
 
-WorldSession 在啟用時建立 PanelSettings、套用 Runtime.tss 並掛載 UIDocument。AtlasHud 複製 World.uxml、載入 Theme.uss、快取按鈕與標籤。字體按名稱延遲載入，展示頁首次開啟時建立樣本。
+WorldSession 在啟用時複製已連結 Runtime.tss 的 Atlas/WorldPanel，再掛載 UIDocument。Unity 會在 PanelSettings.OnEnable 檢查主題，因此在載入前就要序列化主題參照。每次執行只調整場景副本的比例，退出時銷毀副本。AtlasHud 複製 World.uxml、載入 Theme.uss、快取按鈕與標籤。字體按名稱延遲載入，展示頁首次開啟時建立樣本。
 
 按鈕名稱對應指令。AtlasHud 接收 UI Toolkit 指標事件，WorldSession 接收時間、選取、視角與面板指令。只有最底層 surface 接受地圖拖曳與點選。指標捕捉在放開、失焦或開啟對話框時取消。小地圖使用正北朝上的歸一化座標，反轉介面的 Y 軸對應世界 Z。
 

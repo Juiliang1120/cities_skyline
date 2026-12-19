@@ -44,9 +44,11 @@ namespace Metropolis.Foundation
                 region = new RegionMap();
                 land = new Landscape(transform,region);
                 orbit = new SurveyCamera(rig.AddComponent<Camera>(),region);
-                panel = ScriptableObject.CreateInstance<PanelSettings>();
-                panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("Atlas/Runtime");
-                panel.scaleMode = PanelScaleMode.ConstantPixelSize;
+                // PanelSettings checks its theme during OnEnable, before CreateInstance returns.
+                var template = Resources.Load<PanelSettings>("Atlas/WorldPanel");
+                if (!template || !template.themeStyleSheet)
+                    throw new InvalidOperationException("WorldPanel requires the Atlas runtime theme.");
+                panel = Instantiate(template);
                 var document = rig.AddComponent<UIDocument>();
                 document.panelSettings = panel;
                 rig.SetActive(true);

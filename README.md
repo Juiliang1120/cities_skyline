@@ -7,6 +7,7 @@
 | 驗收報告 | 驗收日期 | 結果 | 詳細紀錄 |
 |---|---|---|---|
 | [Phase 00 最終驗收報告 PDF](docs/phases/Phase00-acceptance.pdf) | 2026-12-18 | 有條件通過，技術測試 10/10，視覺審查待補 | [環境與效能基準](docs/phases/00.md) |
+| [Phase 01 驗收紀錄 PDF](docs/phases/Phase01-acceptance.pdf) | 2026-12-19 | Edit Mode 28/28。已確認畫面與操作，資源釋放待複驗 | [實機紀錄與複驗流程](docs/phases/01.md#複驗流程) |
 
 ## Phase 01 · 青嶼灣
 

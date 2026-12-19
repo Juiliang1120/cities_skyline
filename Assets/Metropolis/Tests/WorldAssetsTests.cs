@@ -15,7 +15,20 @@ namespace Metropolis.Foundation.Tests
             var root = tree.CloneTree().Q("world");
             Assert.IsNotNull(root);
             Assert.IsNotNull(Resources.Load<StyleSheet>("Atlas/Theme"));
-            Assert.IsNotNull(Resources.Load<ThemeStyleSheet>("Atlas/Runtime"));
+            var theme = Resources.Load<ThemeStyleSheet>("Atlas/Runtime");
+            Assert.IsNotNull(theme);
+            var template = Resources.Load<PanelSettings>("Atlas/WorldPanel");
+            Assert.IsNotNull(template);
+            Assert.AreEqual(theme,template.themeStyleSheet);
+            var instance = Object.Instantiate(template);
+            try
+            {
+                Assert.AreEqual(theme,instance.themeStyleSheet);
+                Assert.AreEqual(PanelScaleMode.ConstantPixelSize,instance.scaleMode);
+                instance.scale = 1.25f;
+                Assert.AreEqual(1f,template.scale);
+            }
+            finally { Object.DestroyImmediate(instance); }
             foreach (var id in new[] { "stats","type","language","options","lines","home","map",
                 "clear","focus","pause","normal","fast","max","close","smaller","larger",
                 "slower","faster","motion" })
