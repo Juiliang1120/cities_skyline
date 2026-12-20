@@ -2,9 +2,9 @@
 
 |項目|現況|
 |---|---|
-|Current Phase|02 道路建造，開發中，待 Unity 與 Mac 驗收|
-|Approved Phases|00、01 均有條件通過。Phase 02 已核准開發|
-|Phase 02|[道路建造與實機驗收](phases/02.md)，連續鋪設、單段替換及拆除、復原與重做、資訊面板、路基與路口、局部網格更新。雲端核心測試 64/64，含 48 項道路測試。新功能待 Mac 複驗|
+|Current Phase|02 道路建造，本輪有條件通過，維持本階段|
+|Approved Phases|00、01、02 均有條件通過|
+|Phase 02|[道路建造與實機驗收](phases/02.md)，連續鋪設、單段替換及拆除、復原與重做、資訊面板、路基與路口、局部網格更新。雲端核心測試 64/64，含 48 項道路測試。已審查 [Mac 版 11 張截圖](VISUAL_REVIEW.md#mac-獨立版複驗)，確認分段拆除、復原與重做。Unity Edit Mode 77/77。[最終驗收報告](phases/Phase02-acceptance.pdf)|
 |Phase 01|[青嶼灣與字體展示](phases/01.md)、固定時鐘、分頻、相機、Mac 觸控板手勢、地形取樣、雙語 HUD、效能監控。M4 Edit Mode 18/18，含 16 項核心、2 項資源。Phase 00 回歸 10/10。[最終驗收報告](phases/Phase01-acceptance.pdf)|
 |Phase 00|環境盤點、Unity 初始檔案、C# 核心、CLI、雲端數值測試、M4 Editor 與 Player 各 85 筆、Edit Mode 10/10（兩種模式各四批 Worker 重疊峰值均為 9）、三種 Burst Inspector 編譯輸出|
 |M4 Diagnostics|M4 Editor 釋放檢查完成 100/100，兩輪 Player 900 秒完成，複測後半段 RSS 僅增加 0.11 MiB|
@@ -12,4 +12,4 @@
 |Known Issues|參閱 [已知限制](KNOWN_ISSUES.md)|
 |Latest Benchmark|[一般](../results/baseline.json) 與 [壓力](../results/stress/baseline.json) 均為 Linux A-CLR。M4 基準及待驗證項目見[階段報告](phases/00.md)|
 |Latest Git Checkpoint|以 `git log -1 -- Assets/Metropolis` 查詢目前版本|
-|Next Allowed Actions|驗證 Phase 02 的 Unity 匯入、操作和 Mac 獨立版，審查實機截圖並修正|
+|Next Allowed Actions|追蹤 Phase 02 標線與樹冠遮擋，複驗操作與 Retina 縮放，量測 Mac 密集路網效能。切換階段須另行核准|
