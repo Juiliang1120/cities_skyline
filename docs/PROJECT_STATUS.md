@@ -4,7 +4,7 @@
 |---|---|
 |Current Phase|02 道路建造，開發中，待 Unity 與 Mac 驗收|
 |Approved Phases|00、01 均有條件通過。Phase 02 已核准開發|
-|Phase 02|[道路建造與實機驗收](phases/02.md)，四種道路、路網、預覽、雙排 HUD 與 Mac 截圖。雲端核心測試 54/54，含 38 項道路測試。接縫修正待 Mac 複驗|
+|Phase 02|[道路建造與實機驗收](phases/02.md)，連續鋪設、單段替換及拆除、復原與重做、資訊面板、路基與路口、局部網格更新。雲端核心測試 64/64，含 48 項道路測試。新功能待 Mac 複驗|
 |Phase 01|[青嶼灣與字體展示](phases/01.md)、固定時鐘、分頻、相機、Mac 觸控板手勢、地形取樣、雙語 HUD、效能監控。M4 Edit Mode 18/18，含 16 項核心、2 項資源。Phase 00 回歸 10/10。[最終驗收報告](phases/Phase01-acceptance.pdf)|
 |Phase 00|環境盤點、Unity 初始檔案、C# 核心、CLI、雲端數值測試、M4 Editor 與 Player 各 85 筆、Edit Mode 10/10（兩種模式各四批 Worker 重疊峰值均為 9）、三種 Burst Inspector 編譯輸出|
 |M4 Diagnostics|M4 Editor 釋放檢查完成 100/100，兩輪 Player 900 秒完成，複測後半段 RSS 僅增加 0.11 MiB|

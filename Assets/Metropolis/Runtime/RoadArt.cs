@@ -9,7 +9,7 @@ namespace Metropolis.Foundation
         public Sprite road, zones, build, bus, power, water, trees, demo;
         public Sprite road0, road1, road2, road3, section0, section1, section2, section3;
         public Sprite straight, curve, snap, angle, grid, lower, raise;
-        public Sprite mark, undo, network, lines, map, home, stats, type, language, options;
+        public Sprite mark, undo, redo, chain, upgrade, network, lines, map, home, stats, type, language, options;
         public Sprite pause, normal, fast, max, people, funds, sun, lane, gauge, wrench;
         public Sprite focus, clear, close, smaller, larger, slower, faster, motion;
 
@@ -20,7 +20,7 @@ namespace Metropolis.Foundation
             "road2"=>road2, "road3"=>road3, "section0"=>section0, "section1"=>section1,
             "section2"=>section2, "section3"=>section3, "straight"=>straight, "curve"=>curve,
             "snap"=>snap, "angle"=>angle, "grid"=>grid, "lower"=>lower, "raise"=>raise,
-            "mark"=>mark, "undo"=>undo, "network"=>network, "lines"=>lines, "map"=>map,
+            "mark"=>mark, "undo"=>undo, "redo"=>redo, "chain"=>chain, "upgrade"=>upgrade, "network"=>network, "lines"=>lines, "map"=>map,
             "home"=>home, "stats"=>stats, "type"=>type, "language"=>language, "options"=>options,
             "pause"=>pause, "normal"=>normal, "fast"=>fast, "max"=>max, "people"=>people,
             "funds"=>funds, "sun"=>sun, "lane"=>lane, "gauge"=>gauge, "wrench"=>wrench,

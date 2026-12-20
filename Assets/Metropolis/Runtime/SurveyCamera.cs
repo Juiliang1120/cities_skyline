@@ -104,26 +104,51 @@ namespace Metropolis.Foundation
             camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(pivot-eye,Vector3.up));
         }
 
-        public bool Pick(Vector2 uv, out Vector3 hit)
+        public bool Pick(Vector2 uv, out Vector3 hit, RoadNetwork roads=null)
         {
             var ray = camera.ViewportPointToRay(new Vector3(uv.x,1-uv.y,0));
             hit = default;
+            int levels=roads?.RaisedLevels??0;
+            float previous=float.MaxValue;
             for (float t = 0; t <= camera.farClipPlane; t += 4)
             {
                 var p = ray.GetPoint(t);
-                if (p.y > map.Surface(p.x,p.z)) continue;
+                float gap=p.y-map.Surface(p.x,p.z);
+                // At a low camera pitch the ground below a raised deck can
+                // project several metres beyond the intended road segment.
+                if(levels!=0 && gap<=12.28f && previous>gap)
+                {
+                    for(int level=12;level>0;level--)
+                    {
+                        float deck=level+.28f;
+                        if((levels&(1<<level))==0 || previous<=deck || gap>deck) continue;
+                        var q=Refine(t,deck);
+                        if(roads.PickEdge(new System.Numerics.Vector2(q.x,q.z),out var edge) && edge.Path.Level==level)
+                        {
+                            hit=q;
+                            return true;
+                        }
+                    }
+                }
+                previous=gap;
+                if(gap>0) continue;
+                hit=Refine(t,0);
+                return Mathf.Max(Mathf.Abs(hit.x),Mathf.Abs(hit.z))<=RegionMap.Limit;
+            }
+            return false;
+
+            Vector3 Refine(float t,float height)
+            {
                 float lo = Mathf.Max(0,t-4), hi = t;
                 for (int i = 0; i < 12; i++)
                 {
                     float mid = (lo+hi)*.5f;
-                    p = ray.GetPoint(mid);
-                    if (p.y > map.Surface(p.x,p.z)) lo = mid;
+                    var p = ray.GetPoint(mid);
+                    if (p.y > map.Surface(p.x,p.z)+height) lo = mid;
                     else hi = mid;
                 }
-                hit = ray.GetPoint(hi);
-                return Mathf.Max(Mathf.Abs(hit.x),Mathf.Abs(hit.z)) <= RegionMap.Limit;
+                return ray.GetPoint(hi);
             }
-            return false;
         }
 
         static bool Read(Key key, bool down = false)

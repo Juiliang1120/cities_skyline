@@ -334,6 +334,11 @@ namespace Metropolis.Foundation
         {
             selected = hit;
             Show("inspector",!Hidden && selected.HasValue);
+            if(roads!=null)
+            {
+                Show("segmentDetails",false);
+                if(hit.HasValue && SegmentDetails(hit.Value)) return;
+            }
             if (!hit.HasValue) return;
             var p = hit.Value;
             bool water = p.y < 0;
@@ -360,6 +365,7 @@ namespace Metropolis.Foundation
         {
             if(roads==null || IsModal || Hidden || !roads.Command(id)) return false;
             DismissInfo(); UpdateTools();
+            if(selected.HasValue && (id=="undo" || id=="redo")) Selection(selected);
             return true;
         }
 

@@ -52,7 +52,7 @@
 .demand1 { background-color: #84c8f1; }
 .demand2 { background-color: #e7c178; }
 .demand3 { background-color: #d09aff; }
-#roadTray { height: 56px; width: 752px; padding: 0 6px; background-color: rgba(14,20,28,.55); border-radius: 4px 4px 0 0; }
+#roadTray { height: 56px; width: 856px; padding: 0 6px; background-color: rgba(14,20,28,.55); border-radius: 4px 4px 0 0; }
 #world #dock .option { width: 42px; height: 46px; font-size: 11px; flex-direction: column; }
 #world #dock .option .art { margin-bottom: 3px; }
 #world #dock .thumbnail { width: 72px; height: 50px; }
@@ -85,3 +85,8 @@
 #world.compact .track { width: 28px; }
 #world.compact .demand { margin-left: 7px; }
 #world.compact #dock .side { width: 24%; }
+#segmentProfile { width: 220px; height: 52px; -unity-background-scale-mode: scale-to-fit; }
+#world #dock #upgrade { width: 54px; }
+#world #dock #town Button:disabled { opacity: .34; }
+#world.compact #dock #place { margin-right: 8px; }
+#world.compact #dock #markArt { margin-right: 5px; }

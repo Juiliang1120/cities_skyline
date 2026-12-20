@@ -39,6 +39,7 @@ namespace Metropolis.Foundation
                 yield return Capture(folder,"02-street");
                 Click(end);
                 if(roads.Network.Edges.Count!=1) throw new InvalidOperationException("Street not built");
+                roads.Cancel();
                 var junction=Point(240,-120);
                 Click(junction);
                 Preview(Point(0,-120),RoadError.Water);
@@ -78,9 +79,10 @@ namespace Metropolis.Foundation
                     ui.RoadCommand("road"+i);
                     ui.RoadCommand("straight");
                     Click(Point(685,z)); Click(Point(756,z));
-                    Click(Point(756,z)); Click(Point(818,z));
+                    Click(Point(818,z));
                     ui.RoadCommand("curve");
-                    Click(Point(818,z)); Click(Point(865,z)); Click(Point(910,z+24));
+                    Click(Point(865,z)); Click(Point(910,z+24));
+                    roads.Cancel();
                     if(roads.Network.Paths.Count!=before+3*(i+1))
                         throw new InvalidOperationException("Road extension failed: "+roads.Kind+" "+roads.Error);
                 }
@@ -93,6 +95,42 @@ namespace Metropolis.Foundation
                 orbit.Move(1,true);
                 ui.Refresh(clock,string.Empty);
                 yield return Capture(folder,"08-continuations");
+                ui.Selection(Point(722,-132));
+                yield return Capture(folder,"09-road-details");
+                ui.Selection(null);
+                ui.RoadCommand("road");
+                ui.RoadCommand("upgrade");
+                ui.RoadCommand("road2");
+                var mid=Point(786,-132);
+                Preview(mid,RoadError.None);
+                yield return Capture(folder,"10-upgrade-preview");
+                int funds=roads.Network.Funds;
+                int difference=roads.Difference;
+                Click(mid);
+                if(difference<=0 || roads.Network.Funds!=funds-difference)
+                    throw new InvalidOperationException("Upgrade amount did not match preview");
+                ui.RoadCommand("undo");
+                if(roads.Network.Funds!=funds) throw new InvalidOperationException("Undo upgrade");
+                ui.RoadCommand("redo");
+                if(roads.Network.Funds!=funds-difference) throw new InvalidOperationException("Redo upgrade");
+                ui.RoadCommand("road");
+                yield return Capture(folder,"11-upgraded");
+                ui.RoadCommand("undo");
+                ui.RoadCommand("demo");
+                var south=Point(240,-230);
+                Preview(south,RoadError.None);
+                if(!roads.HasTarget || Math.Abs(roads.TargetLength-190)>.01f)
+                    throw new InvalidOperationException("Expected the 190 m southern segment");
+                Click(south);
+                bool Exists(float z) => roads.Network.PickEdge(new System.Numerics.Vector2(240,z),out _);
+                if(Exists(-230) || !Exists(0) || roads.Network.Funds!=funds)
+                    throw new InvalidOperationException("Segment removal changed its neighbour or funds");
+                ui.RoadCommand("undo");
+                if(!Exists(-230)) throw new InvalidOperationException("Undo removal");
+                ui.RoadCommand("redo");
+                if(Exists(-230)) throw new InvalidOperationException("Redo removal");
+                ui.RoadCommand("undo");
+                ui.RoadCommand("demo");
                 Debug.Log("Road review captured: "+folder);
                 Application.OpenURL(new Uri(folder+Path.DirectorySeparatorChar).AbsoluteUri);
             }

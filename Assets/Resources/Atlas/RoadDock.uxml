@@ -7,6 +7,8 @@
       <ui:Button name="road3" class="option thumbnail"><ui:VisualElement name="road3Art" picking-mode="Ignore" class="art"/><ui:Label name="road3Caption" picking-mode="Ignore" /></ui:Button>
       <ui:Button name="straight" class="option"><ui:VisualElement name="straightArt" picking-mode="Ignore" class="art"/><ui:Label name="straightCaption" picking-mode="Ignore" /></ui:Button>
       <ui:Button name="curve" class="option"><ui:VisualElement name="curveArt" picking-mode="Ignore" class="art"/><ui:Label name="curveCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="chain" class="option"><ui:VisualElement name="chainArt" picking-mode="Ignore" class="art"/><ui:Label name="chainCaption" picking-mode="Ignore" /></ui:Button>
+      <ui:Button name="upgrade" class="option"><ui:VisualElement name="upgradeArt" picking-mode="Ignore" class="art"/><ui:Label name="upgradeCaption" picking-mode="Ignore" /></ui:Button>
       <ui:Button name="snap" class="option"><ui:VisualElement name="snapArt" picking-mode="Ignore" class="art"/><ui:Label name="snapCaption" picking-mode="Ignore" /></ui:Button>
       <ui:Button name="angle" class="option"><ui:VisualElement name="angleArt" picking-mode="Ignore" class="art"/><ui:Label name="angleCaption" picking-mode="Ignore" /></ui:Button>
       <ui:Button name="grid" class="option"><ui:VisualElement name="gridArt" picking-mode="Ignore" class="art"/><ui:Label name="gridCaption" picking-mode="Ignore" /></ui:Button>
@@ -22,7 +24,7 @@
     </ui:VisualElement>
     <ui:VisualElement name="bar" class="row">
       <ui:VisualElement name="town" class="row side">
-        <ui:VisualElement name="markArt" class="art" picking-mode="Ignore"/><ui:Label name="place"/><ui:Button name="undo" class="utility"><ui:VisualElement name="undoArt" picking-mode="Ignore" class="art"/></ui:Button><ui:Button name="network" class="utility"><ui:VisualElement name="networkArt" picking-mode="Ignore" class="art"/></ui:Button>
+        <ui:VisualElement name="markArt" class="art" picking-mode="Ignore"/><ui:Label name="place"/><ui:Button name="undo" class="utility"><ui:VisualElement name="undoArt" picking-mode="Ignore" class="art"/></ui:Button><ui:Button name="redo" class="utility"><ui:VisualElement name="redoArt" picking-mode="Ignore" class="art"/></ui:Button><ui:Button name="network" class="utility"><ui:VisualElement name="networkArt" picking-mode="Ignore" class="art"/></ui:Button>
       </ui:VisualElement>
       <ui:VisualElement name="categories" class="row">
         <ui:Button name="road" class="category"><ui:VisualElement name="roadArt" picking-mode="Ignore" class="art"/><ui:Label name="roadCaption" picking-mode="Ignore" /></ui:Button>
@@ -71,5 +73,11 @@
   </ui:VisualElement>
   <ui:VisualElement name="measurement" picking-mode="Ignore">
     <ui:Label name="metres" class="number"/><ui:Label name="reason"/>
+  </ui:VisualElement>
+  <ui:VisualElement name="segmentDetails">
+    <ui:VisualElement name="segmentProfile"/>
+    <ui:VisualElement class="row detail"><ui:Label name="segmentSize" class="grow muted"/><ui:Label name="segmentWidth" class="number"/></ui:VisualElement>
+    <ui:VisualElement class="row detail"><ui:Label name="segmentPrice" class="grow muted"/><ui:Label name="segmentValue" class="number"/></ui:VisualElement>
+    <ui:VisualElement class="row detail"><ui:Label name="segmentMonthly" class="grow muted"/><ui:Label name="segmentRate" class="number money"/></ui:VisualElement>
   </ui:VisualElement>
 </ui:UXML>

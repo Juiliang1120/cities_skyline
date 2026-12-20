@@ -12,15 +12,15 @@
 ## Phase 02 · 青嶼灣道路建造（開發中）
 
 1. 用 Unity 6.0（6000.0.85f2）開啟專案，停止播放後選 **Metropolis → Phase 02 → Open Roads**，再按 **▶ Play**。場景為 `Assets/Metropolis/Scenes/Roads.unity`。
-2. 點底部「道路」，在東岸空地試鋪直路，依序點起點和終點。曲線需在兩點間多點一次控制點。懸停縮圖一秒看詳細資料。Esc 逐步取消，城鎮名稱旁的彎箭頭可復原。
-3. **Metropolis → Phase 02 → Build and Review Mac** 會建置並啟動 `Builds/macOS/MetropolisRoads.app`，拍攝八張遊戲畫面。操作、輸出位置和 EditMode 測試見[道路驗收流程](docs/phases/02.md)。第八張用於複驗四種道路的接縫，另可查看離線網格對照圖（[續接](docs/screenshots/phase02-seams.png)｜[轉角](docs/screenshots/phase02-turns.png)）。
+2. 點底部「道路」，在東岸空地試鋪直路，依序點起點和終點。曲線需在兩點間多點一次控制點。懸停縮圖一秒看詳細資料。預設從終點接續鋪路，按 Esc 結束接續。用「升級」替換單段，「拆除」移除單段。左下兩個彎箭頭依序為復原、重做。關閉工具後點道路查看該段資訊。
+3. **Metropolis → Phase 02 → Build and Review Mac** 會建置並啟動 `Builds/macOS/MetropolisRoads.app`，拍攝十一張遊戲畫面。操作、輸出位置和 EditMode 測試見[道路驗收流程](docs/phases/02.md)。第八至十一張涵蓋四種道路接縫、路段詳情、升級預覽與完工結果，另可查看離線網格對照圖（[續接](docs/screenshots/phase02-seams.png)｜[轉角](docs/screenshots/phase02-turns.png)）。
 
 ## Phase 01 · 青嶼灣
 
 1. 先儲存變更並關閉 Unity。GitHub Desktop 選 `cities_skyline` 的 `main`，按 **Fetch origin → Pull origin**。從同一個資料夾用 Unity 6.0（6000.0.85f2）開啟。首次解析 Input System 若要求啟用並重開 Editor，選 Yes。
 2. 在 Mac 螢幕頂端選 **Metropolis → Phase 01 → Open World**，或雙擊 `Assets/Metropolis/Scenes/JadeInlet.unity`。確認左側是 JadeInlet，按 **▶ Play**，切到 **Game**。攝影機與地形在播放時才建立。不需再按 Prepare Benchmark。
 3. 點一下 Game 取得焦點，游標放在地形上。Mac 觸控板**雙指滑動平移、張開放大、捏合縮小**，Option 拖曳旋轉。滑鼠可左鍵拖曳平移、滾輪縮放。點地面或水面再按 F 定位，空白鍵暫停，P 看效能，T 看字體，R 重設視角。切換場景前先停止播放。
-4. **Window → General → Test Runner → EditMode** 可執行 **Run All**。用 **Export Results** 匯出 XML。Phase 01 驗收時共 28 項，加入道路測試後預期為 67 項。
+4. **Window → General → Test Runner → EditMode** 可執行 **Run All**。用 **Export Results** 匯出 XML。Phase 01 驗收時共 28 項，加入道路測試後預期為 77 項。
 5. 獨立版請選 **Metropolis → Phase 01 → Build Mac World**，輸出到 `Builds/macOS/MetropolisWorld.app`。詳見[完整操作、測試紀錄與追蹤項目](docs/phases/01.md)。
 
 ## Linux 雲端

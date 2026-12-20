@@ -44,7 +44,7 @@ namespace Metropolis.Foundation.Tests
             Assert.IsNotNull(tree);
             Assert.IsNotNull(Resources.Load<StyleSheet>("Atlas/RoadTheme"));
             var dock=tree.CloneTree();
-            foreach(var id in new[]{"road","demo","undo","network","straight","curve","angle","grid","snap","raise","lower"})
+            foreach(var id in new[]{"road","demo","undo","redo","chain","upgrade","network","straight","curve","angle","grid","snap","raise","lower"})
                 Assert.IsNotNull(dock.Q<Button>(id),id);
             for(int i=0;i<4;i++)
             {
@@ -52,6 +52,10 @@ namespace Metropolis.Foundation.Tests
                 Assert.IsNotNull(Resources.Load<Texture2D>("RoadIcons/road"+i));
                 Assert.IsNotNull(Resources.Load<Texture2D>("RoadIcons/section"+i));
             }
+            foreach(string name in new[]{"redo","chain","upgrade"})
+                Assert.IsNotNull(Resources.Load<Texture2D>("RoadIcons/"+name));
+            Assert.IsNotNull(dock.Q("segmentDetails"));
+            Assert.IsNotNull(dock.Q<Label>("segmentRate"));
             var shader=Resources.Load<Shader>("Atlas/Road");
             Assert.IsNotNull(shader);
             Assert.IsFalse(ShaderUtil.ShaderHasError(shader));

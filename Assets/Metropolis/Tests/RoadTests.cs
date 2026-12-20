@@ -378,6 +378,186 @@ namespace Metropolis.Foundation.Tests
             Assert.AreEqual(1000000-paid+originals[2].Cost,g.Funds);
         }
 
+        [TestCaseSource(nameof(Kinds))]
+        public void RemoveBetweenTwoCrossingsAndReplay(RoadKind kind)
+        {
+            var g=Flat();
+            Add(g,kind,new V(-160,0),new V(160,0));
+            Add(g,kind,new V(-60,-100),new V(-60,100));
+            Add(g,kind,new V(60,-100),new V(60,100));
+            var original=g.Paths[0];
+            int funds=g.Funds;
+            Assert.IsTrue(g.PickEdge(V.Zero,out var middle));
+            Assert.AreEqual(120,middle.Length,.01f);
+            Assert.IsTrue(g.Remove(middle));
+            Assert.AreEqual(6,g.Edges.Count);
+            Assert.AreEqual(2,g.Nodes.Count(n=>n.Degree==3));
+            Assert.IsFalse(g.PickEdge(V.Zero,out _));
+            Assert.IsTrue(g.PickEdge(new V(90,0),out _));
+            Assert.IsTrue(g.PickEdge(new V(-90,0),out _));
+            Assert.AreEqual(funds,g.Funds);
+            Assert.IsTrue(g.Undo());
+            Assert.AreSame(original,g.Paths[0]);
+            Assert.AreEqual(7,g.Edges.Count);
+            Assert.IsTrue(g.Redo());
+            Assert.IsFalse(g.PickEdge(V.Zero,out _));
+            Assert.AreEqual(funds,g.Funds);
+            Assert.IsFalse(g.Remove(middle),"stale edge");
+        }
+
+        [Test] public void UpgradeOneArcPreservesSamplesLevelAndBudget()
+        {
+            var g=Flat();
+            Add(g,RoadKind.Alley,new V(-160,0),new V(160,0),new V(0,80),3);
+            Assert.AreEqual(1<<3,g.RaisedLevels);
+            Assert.IsTrue(g.Undo());
+            Assert.AreEqual(0,g.RaisedLevels);
+            Assert.IsTrue(g.Redo());
+            Assert.AreEqual(1<<3,g.RaisedLevels);
+            g.Nearest(new V(0,40),3,out V junction,out _);
+            Add(g,RoadKind.Street,junction,new V(0,150),level:3);
+            Assert.IsTrue(g.PickEdge(new V(-80,30),out var edge));
+            int funds=g.Funds,revision=g.Revision;
+            int cost=(int)Math.Ceiling(edge.Length*10);
+            var before=edge.Segment;
+            Assert.AreEqual(RoadError.None,g.Upgrade(edge,RoadKind.Avenue,false));
+            Assert.AreEqual(funds,g.Funds);
+            Assert.AreEqual(revision,g.Revision);
+            Assert.AreEqual(RoadError.None,g.Upgrade(edge,RoadKind.Avenue));
+            Assert.AreEqual(funds-cost,g.Funds);
+            Assert.IsTrue(g.PickEdge(new V(-80,30),out var edited));
+            Assert.AreEqual(3,edited.Path.Level);
+            Assert.AreEqual(RoadKind.Avenue,edited.Path.Kind);
+            Assert.IsTrue(before.Points.SequenceEqual(edited.Path.Points));
+            Assert.AreEqual(edited.Length*1.4f,edited.Monthly,.001f);
+            Assert.AreEqual(Math.Ceiling(edited.Length*14),edited.Price);
+            Assert.IsTrue(g.PickEdge(new V(80,30),out var other));
+            Assert.AreEqual(RoadKind.Alley,other.Path.Kind);
+            Assert.IsTrue(g.Undo());
+            Assert.AreSame(edge.Path,g.Paths[0]);
+            Assert.AreEqual(funds,g.Funds);
+            Assert.IsTrue(g.Redo());
+            Assert.AreEqual(funds-cost,g.Funds);
+            Assert.IsTrue(g.PickEdge(new V(-80,30),out edited));
+            Assert.AreEqual(RoadError.None,g.Upgrade(edited,RoadKind.Alley));
+            Assert.AreEqual(funds-cost,g.Funds);
+        }
+
+        [Test] public void InvalidUpgradeDoesNotSpendOrEraseFuture()
+        {
+            var g=new RoadNetwork((x,z)=>z>10?0:10,600);
+            Add(g,RoadKind.Alley,V.Zero,new V(100,0));
+            Add(g,RoadKind.Alley,new V(0,-80),new V(30,-80));
+            Assert.IsTrue(g.Undo());
+            Assert.IsTrue(g.PickEdge(new V(40,0),out var edge));
+            Assert.AreEqual(RoadError.SameKind,g.Upgrade(edge,RoadKind.Alley));
+            Assert.AreEqual(RoadError.Water,g.Upgrade(edge,RoadKind.Boulevard));
+            Assert.AreEqual(RoadError.Funds,g.Upgrade(edge,RoadKind.Street));
+            Assert.AreEqual(200,g.Funds);
+            Assert.AreSame(edge.Path,g.Paths.Single());
+            Assert.IsTrue(g.CanRedo);
+            Assert.IsTrue(g.Redo());
+            Assert.AreEqual(80,g.Funds);
+            Assert.IsTrue(g.Undo());
+            Assert.IsTrue(g.PickEdge(new V(40,0),out edge));
+            Assert.IsTrue(g.Remove(edge));
+            Assert.IsFalse(g.Redo());
+            Assert.IsTrue(g.Undo() && g.Undo());
+            Assert.AreEqual(600,g.Funds);
+            Assert.IsFalse(g.CanUndo);
+        }
+
+        [Test] public void WiderRoadCannotOverlapParallelNeighbour()
+        {
+            var g=Flat();
+            Add(g,RoadKind.Alley,V.Zero,new V(100,0));
+            Add(g,RoadKind.Alley,new V(0,15),new V(100,15));
+            Assert.IsTrue(g.PickEdge(new V(40,0),out var edge));
+            Assert.AreEqual(RoadError.Conflict,g.Upgrade(edge,RoadKind.Boulevard));
+            Assert.AreSame(edge.Path,g.Paths[0]);
+        }
+
+        [Test] public void GradeLevelsTheRoadAndRestoresOriginalGround()
+        {
+            var map=new RegionMap();
+            var g=new RoadNetwork(map.NaturalHeight);
+            Add(g,RoadKind.Boulevard,new V(688,-128),new V(904,-128));
+            float original=map.Height(760,-128),far=map.Height(760,-300);
+            float Spread() => Math.Abs(map.Height(760,-120)-map.Height(760,-136));
+            float before=Spread();
+            map.Grade(g);
+            float graded=map.Height(760,-128);
+            Assert.Less(Spread(),before);
+            Assert.AreNotEqual(original,graded);
+            Assert.AreEqual(original,map.NaturalHeight(760,-128));
+            Assert.AreEqual(far,map.Height(760,-300));
+            Assert.IsTrue(g.Undo()); map.Grade(g);
+            Assert.AreEqual(original,map.Height(760,-128));
+            Assert.IsTrue(g.Redo()); map.Grade(g);
+            Assert.AreEqual(graded,map.Height(760,-128));
+            Assert.IsTrue(g.Remove(g.Edges[0])); map.Grade(g);
+            Assert.AreEqual(original,map.Height(760,-128));
+        }
+
+        [Test] public void DirtyDistrictsFollowLongChainsAndSkipDistantRoads()
+        {
+            var g=Flat();
+            var map=new RegionMap();
+            var renderer=new RoadGeometry(map);
+            var full=new RoadGeometry(map);
+            var batches=new System.Collections.Generic.Dictionary<int,RoadGeometry>();
+            void Update()
+            {
+                map.Grade(g);
+                foreach(var pair in batches) if(g.DirtyBatches.Contains(pair.Key)) pair.Value.Clear();
+                renderer.RenderBatches(g,true,key=>{
+                    if(!g.DirtyBatches.Contains(key)) return null;
+                    if(!batches.TryGetValue(key,out var batch)) batches.Add(key,batch=new RoadGeometry(map));
+                    return batch;
+                });
+                full.Render(g,true);
+                Assert.AreEqual(full.Indices.Count,batches.Values.Sum(b=>b.Indices.Count));
+                var expected=full.Vertices.GroupBy(v=>v).ToDictionary(group=>group.Key,group=>group.Count());
+                foreach(var v in batches.Values.SelectMany(b=>b.Vertices))
+                {
+                    if(!expected.TryGetValue(v,out int count) || count<1) Assert.Fail("Stale batch vertex");
+                    expected[v]=count-1;
+                }
+                Assert.IsTrue(expected.Values.All(n=>n==0));
+            }
+            Add(g,RoadKind.Street,new V(-900,600),new V(-800,600)); Update();
+            for(int i=0;i<5;i++)
+            {
+                Add(g,RoadKind.Alley,new V(i*150,0),new V((i+1)*150,0)); Update();
+            }
+            Assert.Less(g.RecutCount,g.Paths.Count);
+            Assert.IsFalse(g.DirtyBatches.Contains(RoadNetwork.Batch(new V(-900,600))));
+            Assert.IsTrue(g.DirtyBatches.Contains(RoadNetwork.Batch(V.Zero)));
+            Add(g,RoadKind.Street,new V(640,-100),new V(640,100)); Update();
+            Assert.IsTrue(g.Undo()); Update();
+            Assert.IsTrue(g.Redo()); Update();
+        }
+
+        [Test] public void MixedWidthTransitionAndJunctionHaveFinishedCorners()
+        {
+            var g=Flat();
+            Add(g,RoadKind.Alley,new V(-100,0),V.Zero);
+            Add(g,RoadKind.Boulevard,V.Zero,new V(100,0));
+            var map=new RegionMap();
+            var mesh=new RoadGeometry(map);
+            mesh.Render(g,false);
+            Assert.IsEmpty(Crosswalks(mesh,map));
+            Assert.IsTrue(mesh.Vertices.Any(v=>v.Rgb==0xc9c8bb && Math.Abs(v.Point.X)<2));
+            Assert.IsFalse(mesh.Vertices.Any(v=>v.Rgb==0x555e63 && Math.Abs(v.Point.X)<1 &&
+                Math.Abs(v.Point.Y)>12), "Wide pavement must stop at the taper");
+            Add(g,RoadKind.Street,V.Zero,new V(0,100));
+            mesh.Render(g,false);
+            Assert.IsNotEmpty(Crosswalks(mesh,map));
+            Assert.IsTrue(mesh.Vertices.Any(v=>v.Rgb==0xc9c8bb && v.Point.X>8 && v.Point.X<20 &&
+                v.Point.Y>16 && v.Point.Y<20));
+            Assert.IsTrue(mesh.Vertices.All(v=>Math.Abs(v.Y)<500));
+        }
+
         [Test] public void SnappingRespectsGridAndLocalAxis()
         {
             Assert.AreEqual(new V(-16,8),RoadNetwork.Grid(new V(-17,10)));

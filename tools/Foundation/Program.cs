@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.Globalization;
 using Metropolis.Foundation;
 using V = System.Numerics.Vector2;
@@ -48,6 +49,61 @@ static class Program
         Console.WriteLine("PASS Jade Inlet road construction, rejection, topology, mesh indices and rollback");
     }
 
+    // Isolate CPU geometry from terrain grading, Unity uploads and rendering.
+    static void CheckLocalMeshes(RegionMap map)
+    {
+        var graph=new RoadNetwork((x,z)=>10);
+        var renderer=new RoadGeometry(map);
+        var batches=new Dictionary<int,RoadGeometry>();
+        bool full=true;
+        void Add(int x,int z)
+        {
+            var path=new RoadPath();
+            path.Trace(new V(x,z),null,new V(x+100,z),RoadKind.Street,0);
+            Require(graph.Build(path)==RoadError.None,"Fixture road");
+        }
+        RoadGeometry Destination(int key)
+        {
+            if(!full && !graph.DirtyBatches.Contains(key)) return null;
+            if(!batches.TryGetValue(key,out var mesh)) batches.Add(key,mesh=new RoadGeometry(map));
+            return mesh;
+        }
+        int Draw(bool all)
+        {
+            full=all;
+            foreach(var pair in batches)
+                if(all || graph.DirtyBatches.Contains(pair.Key)) pair.Value.Clear();
+            renderer.RenderBatches(graph,false,Destination);
+            int count=0;
+            foreach(var mesh in batches.Values) count+=mesh.Indices.Count;
+            return count;
+        }
+        for(int i=0;i<10;i++)
+        for(int j=0;j<10;j++) Add(i*180-900,j*180-900);
+        int initial=Draw(true);
+        var local=new double[120];
+        var global=new double[120];
+        for(int i=-30;i<local.Length;i++)
+        {
+            if(i%2==0) Add(820,950);
+            else Require(graph.Undo(),"Road removal");
+            Require(graph.DirtyBatches.Count==1,"Unexpected remote mesh invalidation");
+            // Alternate order in pairs so both paths see additions and removals.
+            bool localFirst=(i&2)==0;
+            long start=Stopwatch.GetTimestamp();
+            int first=Draw(!localFirst);
+            long middle=Stopwatch.GetTimestamp();
+            int second=Draw(localFirst);
+            long end=Stopwatch.GetTimestamp();
+            Require(first==second && (i%2==0 ? first>initial : first==initial),"Partial geometry count");
+            if(i<0) continue;
+            (localFirst?local:global)[i]=Stopwatch.GetElapsedTime(start,middle).TotalMilliseconds;
+            (localFirst?global:local)[i]=Stopwatch.GetElapsedTime(middle,end).TotalMilliseconds;
+        }
+        Array.Sort(local); Array.Sort(global);
+        Console.WriteLine($"PASS 120 isolated edits, 1/{batches.Count} batches, CPU mesh P50/P95 ms local {local[59]:F4}/{local[113]:F4}, full {global[59]:F4}/{global[113]:F4}");
+    }
+
     static void Main()
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -85,6 +141,7 @@ static class Program
         var map = new RegionMap();
         ms=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         CheckRoads(map);
+        CheckLocalMeshes(map);
         var second = new RegionMap();
         int wet=0, dry=0;
         float min=float.MaxValue, max=float.MinValue;

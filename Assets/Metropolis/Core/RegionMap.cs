@@ -1,4 +1,5 @@
 using System;
+using V = System.Numerics.Vector2;
 
 namespace Metropolis.Foundation
 {
@@ -16,14 +17,75 @@ namespace Metropolis.Foundation
                 heights[j * (Cells + 1) + i] = Generate(i * Pitch - Half, j * Pitch - Half);
         }
 
-        public float Vertex(int i, int j) => heights[j * (Cells + 1) + i];
+        float[] graded, weight, weightedHeight, coverage;
+        public float Vertex(int i, int j) => (graded??heights)[j * (Cells + 1) + i];
+
+        // Reconstruct the local road bed from immutable survey samples.
+        // Overlapping corridors share a weighted grade at a junction.
+        public void Grade(RoadNetwork graph)
+        {
+            if(graded==null)
+            {
+                graded=(float[])heights.Clone();
+                weight=new float[heights.Length]; weightedHeight=new float[heights.Length];
+                coverage=new float[heights.Length];
+            }
+            const int stride=Cells+1;
+            int west=Grid(graph.ChangeMin.X),east=Grid(graph.ChangeMax.X);
+            int south=Grid(graph.ChangeMin.Y),north=Grid(graph.ChangeMax.Y);
+            for(int z=south;z<=north;z++)
+                for(int x=west;x<=east;x++)
+                {
+                    int k=z*stride+x;
+                    weight[k]=weightedHeight[k]=coverage[k]=0;
+                }
+
+            foreach(var path in graph.Paths)
+            {
+                float half=path.Spec.Width*.5f, radius=half+12;
+                if(!graph.Affected(path.Min,path.Max,radius+Pitch)) continue;
+                // Integrate along arc length so a densely sampled curve has
+                // the same influence as a straight line at a crossing.
+                int count=(int)Math.Ceiling(path.Length/2);
+                float step=path.Length/count;
+                for(int i=0;i<count;i++)
+                {
+                    V p=path.At((i+.5f)*step);
+                    float target=NaturalHeight(p.X,p.Y);
+                    int x0=Math.Max(west,Grid(p.X-radius)),x1=Math.Min(east,Grid(p.X+radius));
+                    int z0=Math.Max(south,Grid(p.Y-radius)),z1=Math.Min(north,Grid(p.Y+radius));
+                    for(int z=z0;z<=z1;z++)
+                    for(int x=x0;x<=x1;x++)
+                    {
+                        int k=z*stride+x;
+                        if(heights[k]<=0) continue;
+                        float d=V.Distance(new V(x*Pitch-Half,z*Pitch-Half),p);
+                        if(d>=radius) continue;
+                        float influence=1-d*d/(radius*radius);
+                        float w=step*influence*influence;
+                        weight[k]+=w; weightedHeight[k]+=target*w;
+                        coverage[k]=Math.Max(coverage[k],Smooth(Math.Min(1,(radius-d)/10)));
+                    }
+                }
+            }
+            for(int z=south;z<=north;z++)
+            for(int x=west;x<=east;x++)
+            {
+                int k=z*stride+x;
+                graded[k]=weight[k]>0 ? heights[k]+coverage[k]*(weightedHeight[k]/weight[k]-heights[k]) : heights[k];
+            }
+            static int Grid(float x) => Math.Clamp((int)((x+Half)/Pitch),0,Cells);
+        }
         public static float Bound(float x) => Math.Max(-Limit, Math.Min(Limit, x));
         public static float ToMap(float x) => (x + Half) / (Half * 2f);
         public static float ToWorld(float u) => (2 * u - 1) * Half;
 
         // Match the mesh diagonal exactly, including shorelines and tile edges.
-        public float Height(float x, float z)
+        public float Height(float x,float z) => Sample(graded??heights,x,z);
+        public float NaturalHeight(float x,float z) => Sample(heights,x,z);
+        static float Sample(float[] grid,float x,float z)
         {
+            float Vertex(int u,int v) => grid[v*(Cells+1)+u];
             float a = Math.Max(0, Math.Min(Cells, (x + Half) / Pitch));
             float b = Math.Max(0, Math.Min(Cells, (z + Half) / Pitch));
             int i = Math.Min((int)a, Cells - 1), j = Math.Min((int)b, Cells - 1);

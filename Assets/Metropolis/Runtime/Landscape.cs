@@ -18,7 +18,16 @@ namespace Metropolis.Foundation
         readonly List<int> indices = new List<int>();
         readonly System.Random random = new System.Random(4103);
         readonly RegionMap map;
-        readonly List<(Mesh mesh,int[] triangles,V[] positions)> woodland = new List<(Mesh,int[],V[])>();
+        sealed class TileData
+        {
+            public Mesh Mesh;
+            public int[] Indices;
+            public V[] Trees;
+            public int X,Z,Visible;
+            public Vector3[] Original;
+        }
+        readonly List<TileData> woodland=new List<TileData>();
+        readonly List<RoadPath> nearby=new List<RoadPath>();
         readonly List<V> locations = new List<V>();
         readonly bool roads;
         readonly GameObject parent;
@@ -110,7 +119,8 @@ namespace Metropolis.Foundation
             meshes.Add(mesh);
             mesh.SetVertices(points); mesh.SetColors(colors); mesh.SetUVs(0, data);
             mesh.SetTriangles(indices, 0);
-            if (roads) woodland.Add((mesh,indices.ToArray(),locations.ToArray()));
+            if (roads) woodland.Add(new TileData { Mesh=mesh, Indices=indices.ToArray(),
+                Trees=locations.ToArray(), X=left, Z=bottom, Visible=locations.Count, Original=points.ToArray() });
             else mesh.UploadMeshData(true);
             var tile = new GameObject(mesh.name);
             tile.transform.SetParent(parent.transform, false);
@@ -151,25 +161,59 @@ namespace Metropolis.Foundation
         // The first indices are terrain. Each tree adds ten crown and three shadow triangles.
         public void ClearRightsOfWay(RoadNetwork graph)
         {
-            Trees=0;
-            const int ground=RegionMap.Tile*RegionMap.Tile*6, tree=39;
+            map.Grade(graph);
+            const int ground=RegionMap.Tile*RegionMap.Tile*6, tree=39, stride=RegionMap.Tile+1;
             foreach(var tile in woodland)
             {
-                indices.Clear();
-                for(int j=0;j<ground;j++) indices.Add(tile.triangles[j]);
-                int offset=ground;
-                foreach(V p in tile.positions)
+                V lo=new V(tile.X,tile.Z)*RegionMap.Pitch-new V(RegionMap.Half);
+                V hi=lo+new V(RegionMap.Tile*RegionMap.Pitch);
+                if(!graph.Affected(lo,hi,24)) continue;
+                nearby.Clear();
+                foreach(var path in graph.Paths)
+                    if(path.Max.X>=lo.X-20 && path.Max.Y>=lo.Y-20 && path.Min.X<=hi.X+20 && path.Min.Y<=hi.Y+20)
+                        nearby.Add(path);
+                indices.Clear(); points.Clear(); points.AddRange(tile.Original);
+                tile.Mesh.GetUVs(0,data);
+                for(int j=0;j<ground;j++) indices.Add(tile.Indices[j]);
+                for(int j=0;j<stride*stride;j++)
                 {
-                    var path=graph.Nearest(p,19,out V near,out _,false);
-                    if (path==null || V.Distance(p,near)>path.Spec.Width*.5f+3)
-                    {
-                        Trees++;
-                        for(int k=0;k<tree;k++) indices.Add(tile.triangles[offset+k]);
-                    }
-                    offset+=tree;
+                    float h=map.Vertex(tile.X+j%stride,tile.Z+j/stride);
+                    Vector3 point=points[j]; point.y=Math.Max(0,h); points[j]=point;
+                    data[j]=new Vector2(h,0);
                 }
-                tile.mesh.SetTriangles(indices,0,false);
+                Trees-=tile.Visible; tile.Visible=0;
+                for(int i=0;i<tile.Trees.Length;i++)
+                {
+                    var p=tile.Trees[i];
+                    if(Covered(p)) continue;
+                    tile.Visible++;
+                    for(int j=0;j<tree;j++) indices.Add(tile.Indices[ground+i*tree+j]);
+                    float lift=map.Height(p.X,p.Y)-map.NaturalHeight(p.X,p.Y);
+                    for(int j=0;j<12;j++)
+                    {
+                        int index=stride*stride+i*12+j;
+                        var v=points[index];
+                        v.y=j>=3 && j%2==1 ? map.Surface(v.x,v.z)+.22f : v.y+lift;
+                        points[index]=v;
+                    }
+                }
+                Trees+=tile.Visible;
+                tile.Mesh.SetVertices(points); tile.Mesh.SetUVs(0,data);
+                tile.Mesh.SetTriangles(indices,0);
             }
+        }
+
+        bool Covered(V point)
+        {
+            foreach(var road in nearby)
+            {
+                float r=road.Spec.Width*.5f+3;
+                if(V.DistanceSquared(point,V.Clamp(point,road.Min,road.Max))>r*r) continue;
+                var pts=road.Points;
+                for(int i=1;i<pts.Count;i++)
+                    if(V.DistanceSquared(point,RoadNetwork.Project(point,pts[i-1],pts[i]))<=r*r) return true;
+            }
+            return false;
         }
 
         public void Animate(double seconds) => material.SetFloat(Phase,(float)(seconds % (Math.PI*20)));

@@ -34,6 +34,10 @@ namespace Metropolis.Foundation
             root.AddToClassList("roads");
             Resources.Load<VisualTreeAsset>("Atlas/RoadDock").CloneTree(root);
             root.styleSheets.Add(Resources.Load<StyleSheet>("Atlas/RoadTheme"));
+            var inspector=root.Q("inspector");
+            inspector.Add(root.Q("segmentDetails"));
+            inspector.Q("focus").BringToFront();
+            Show("segmentDetails",false);
             root.Q("shade").BringToFront();
             dock=root.Q("dock");
             dock.pickingMode=PickingMode.Ignore;
@@ -95,6 +99,8 @@ namespace Metropolis.Foundation
             Text("powerCaption","Power","電力"); Text("waterCaption","Water","水資源");
             Text("treesCaption","Terrain","地形"); Text("demoCaption","Remove","拆除");
             Text("straightCaption","Line","直線"); Text("curveCaption","Curve","曲線");
+            Text("chainCaption","Chain","連續"); Text("upgradeCaption","Upgrade","升級");
+            tools["redo"].tooltip=L("Redo road edit","重做道路操作");
             Text("snapCaption","Snap","吸附"); Text("angleCaption","Angle","角度");
             Text("gridCaption","Grid","格線"); Text("gradeTitle","Elevation","相對高度");
             Text("demandTitle","Demand","分區需求");
@@ -107,6 +113,9 @@ namespace Metropolis.Foundation
                 var caption=button.Q<Label>(button.name+"Caption");
                 if(caption!=null && !button.ClassListContains("thumbnail")) button.tooltip=caption.text;
             }
+            tools["demo"].tooltip=L("Remove one segment · no refund","拆除單一路段，不退款");
+            tools["chain"].tooltip=L("Continue from the last endpoint · Esc to stop","從終點繼續鋪設，Esc 結束");
+            tools["upgrade"].tooltip=L("Replace one segment · pay the difference · no refund","替換單一路段，補造價差額，降級不退款");
             root.Q("demand").tooltip=L("Residential, commercial, industrial, office · inactive","住宅、商業、工業、辦公區 · 尚未啟用");
             root.Q("residents").tooltip=L("Population","人口");
             root.Q("balance").tooltip=L("Road budget","道路預算");
@@ -139,6 +148,26 @@ namespace Metropolis.Foundation
             info.style.display=DisplayStyle.Flex;
         }
 
+        bool SegmentDetails(Vector3 hit)
+        {
+            if(!roads.Network.PickEdge(new System.Numerics.Vector2(hit.x,hit.z),out var edge)) return false;
+            var spec=edge.Path.Spec;
+            int kind=(int)edge.Path.Kind;
+            Show("segmentDetails",true);
+            Text("selection",Names[kind],ChineseNames[kind]);
+            labels["coord"].text=$"{edge.Length:F1} m    +{edge.Path.Level} m";
+            Text("elevation","Speed limit","速限");
+            labels["height"].text=spec.Speed+" km/h";
+            SetArt(root.Q("segmentProfile"),"section"+kind);
+            Text("segmentSize",spec.Lanes+" lanes",spec.Lanes+" 車道");
+            labels["segmentWidth"].text=spec.Width+" m";
+            Text("segmentPrice","Build value","路段造價");
+            labels["segmentValue"].text="$ "+edge.Price.ToString("N0");
+            Text("segmentMonthly","Monthly upkeep","每月維護費");
+            labels["segmentRate"].text="$ "+edge.Monthly.ToString("N1");
+            return true;
+        }
+
         void UpdateTools()
         {
             bool building=roads.Active&&!roads.Demolish;
@@ -146,9 +175,15 @@ namespace Metropolis.Foundation
             Active("network",roads.Overlay);
             tray.style.display=building?DisplayStyle.Flex:DisplayStyle.None;
             for(int i=0;i<4;i++) Active(Types[i],(int)roads.Kind==i);
-            Active("straight",!roads.Curve); Active("curve",roads.Curve);
+            bool edit=roads.Upgrading;
+            Active("straight",!edit&&!roads.Curve); Active("curve",!edit&&roads.Curve);
+            Active("chain",!edit&&roads.Continuous); Active("upgrade",edit);
+            tools["undo"].SetEnabled(roads.Network.CanUndo);
+            tools["redo"].SetEnabled(roads.Network.CanRedo);
+            tools["chain"].SetEnabled(!edit);
+            tools["snap"].SetEnabled(!edit); tools["angle"].SetEnabled(!edit); tools["grid"].SetEnabled(!edit);
             Active("snap",roads.Snap); Active("angle",roads.Angle); Active("grid",roads.Grid);
-            tools["lower"].SetEnabled(roads.Level>0); tools["raise"].SetEnabled(roads.Level<12);
+            tools["lower"].SetEnabled(!edit&&roads.Level>0); tools["raise"].SetEnabled(!edit&&roads.Level<12);
             labels["level"].text=(roads.Level>0?"+":"")+roads.Level+" m";
             if(lastRevision!=roads.Network.Revision)
             {
@@ -169,12 +204,21 @@ namespace Metropolis.Foundation
             Show("stage",true);
             Show("distance",false);
             labels["cost"].text="$ "+(spec.PerMetre*1000).ToString("N0")+" / km";
+            if(roads.Upgrading)
+            {
+                Text("stage","Pick segment","選擇路段");
+                labels["cost"].text="";
+                labels["level"].text="";
+                Text("gradeTitle","Keep grade","保留高度");
+            }
+            else Text("gradeTitle","Elevation","相對高度");
             measure.style.display=DisplayStyle.None;
             lastCost=-1;
         }
 
         string Reason(RoadError error) => error switch {
             RoadError.None=>string.Empty, RoadError.Water=>L("Cannot build on water","無法建於水上"),
+            RoadError.SameKind=>L("Already this type","已是此路型"),
             RoadError.Short=>L("Too short","路段太短"), RoadError.Bounds=>L("Outside map","超出地圖"),
             RoadError.Grade=>L("Too steep","坡度過陡"), RoadError.Bend=>L("Curve too sharp","彎道過急"),
             RoadError.Level=>L("Different elevations","高度不符"), RoadError.Funds=>L("Insufficient funds","預算不足"),
@@ -209,7 +253,7 @@ namespace Metropolis.Foundation
 #endif
             pos.y=Screen.height-pos.y;
             Vector2 at=RuntimePanelUtils.ScreenToPanel(surface.panel,pos);
-            if(surface.panel.Pick(at)!=surface || !orbit.Pick(new Vector2(pos.x/Screen.width,pos.y/Screen.height),out var hit))
+            if(surface.panel.Pick(at)!=surface || !orbit.Pick(new Vector2(pos.x/Screen.width,pos.y/Screen.height),out var hit,roads.Network))
             {
                 if(roads.Visible) { roads.Hide(); ResetQuote(); }
                 return;
@@ -230,6 +274,24 @@ namespace Metropolis.Foundation
 
         void DrawMeasurement(Vector2 at)
         {
+            if(roads.AtStart) { if(lastCost>=0) ResetQuote(); return; }
+            if(roads.Upgrading || roads.Demolish)
+            {
+                if(!roads.HasTarget) { if(lastCost>=0) ResetQuote(); return; }
+                if(lastCost!=roads.Difference || lastLength!=roads.TargetLength || lastError!=roads.Error)
+                {
+                    lastCost=roads.Difference; lastLength=roads.TargetLength; lastError=roads.Error;
+                    labels["metres"].text=$"{lastLength:F1} m";
+                    labels["reason"].text=roads.Demolish ? L("Remove segment","拆除此段") : Reason(lastError);
+                    if(roads.Upgrading)
+                    {
+                        Text("stage","Difference","造價差額");
+                        labels["cost"].text="$ "+lastCost.ToString("N0");
+                    }
+                }
+                PositionMeasure(at,true);
+                return;
+            }
             bool quote=roads.Drawing&&!roads.NeedsHandle;
             int cost=quote?roads.Preview.Cost:0, degrees=Mathf.RoundToInt(roads.Degrees);
             if(cost!=lastCost||lastError!=roads.Error||lastAngle!=degrees)
@@ -246,7 +308,13 @@ namespace Metropolis.Foundation
                 labels["metres"].text=length;
                 labels["reason"].text=Reason(lastError);
             }
-            measure.style.display=quote||roads.Error!=RoadError.None?DisplayStyle.Flex:DisplayStyle.None;
+            PositionMeasure(at,quote||roads.Error!=RoadError.None);
+        }
+
+        float lastLength;
+        void PositionMeasure(Vector2 at,bool visible)
+        {
+            measure.style.display=visible?DisplayStyle.Flex:DisplayStyle.None;
             measure.style.left=Mathf.Clamp(at.x+16,4,root.layout.width-175);
             measure.style.top=Mathf.Max(4,at.y-45);
         }

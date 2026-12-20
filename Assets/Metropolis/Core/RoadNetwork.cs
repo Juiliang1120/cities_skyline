@@ -5,7 +5,7 @@ using V = System.Numerics.Vector2;
 namespace Metropolis.Foundation
 {
     public enum RoadKind { Alley, Street, Avenue, Boulevard }
-    public enum RoadError { None, Short, Bounds, Water, Grade, Bend, Conflict, Level, Funds }
+    public enum RoadError { None, Short, Bounds, Water, Grade, Bend, Conflict, Level, Funds, SameKind }
     public readonly struct RoadSpec
     {
         public readonly int Width, Lanes, Speed, PerMetre;
@@ -64,6 +64,23 @@ namespace Metropolis.Foundation
 
         public V Tangent(float d) => V.Normalize(At(d+.5f)-At(d-.5f));
 
+        // Retain the exact sampled polyline, including fractional cuts through curves.
+        public RoadPath Slice(float start,float end,RoadKind kind)
+        {
+            var r=new RoadPath { Kind=kind, Level=Level };
+            r.Min=r.Max=At(start);
+            r.Points.Add(r.Min); r.Metres.Add(0);
+            for(int i=1;i<Points.Count && Metres[i]<end-.0001f;i++)
+                if(Metres[i]>start+.0001f) Append(Points[i],Metres[i]-start);
+            Append(At(end),end-start);
+            return r;
+            void Append(V point,float distance)
+            {
+                r.Points.Add(point); r.Metres.Add(distance);
+                r.Min=V.Min(r.Min,point); r.Max=V.Max(r.Max,point);
+            }
+        }
+
         internal RoadPath Copy()
         {
             var r = new RoadPath { Kind=Kind, Level=Level, Min=Min, Max=Max };
@@ -78,7 +95,6 @@ namespace Metropolis.Foundation
         public readonly int Level;
         public int Degree { get; internal set; }
         public float Radius { get; internal set; }
-        internal float InnerRadius = float.MaxValue;
         internal RoadNode(V point, int level) { Point=point; Level=level; }
     }
 
@@ -87,12 +103,17 @@ namespace Metropolis.Foundation
         public readonly RoadNode From, To;
         public readonly RoadPath Path;
         public readonly float Start, End;
+        public float Length => End-Start;
+        public RoadPath Segment => Path.Slice(Start,End,Path.Kind);
+        public int Price => (int)Math.Ceiling(Length*Path.Spec.PerMetre);
+        public float Monthly => Length*Path.Spec.PerMetre*.1f;
+        public int UpgradeCost(RoadKind kind) =>
+            (int)Math.Ceiling(Length*Math.Max(0,RoadSpec.Get(kind).PerMetre-Path.Spec.PerMetre));
+
         internal RoadEdge(RoadNode from, RoadNode to, RoadPath path, float start, float end)
         {
             From=from; To=to; Path=path; Start=start; End=end;
             from.Degree++; to.Degree++;
-            from.InnerRadius=Math.Min(from.InnerRadius,path.Spec.Width*.5f);
-            to.InnerRadius=Math.Min(to.InnerRadius,path.Spec.Width*.5f);
             from.Radius=Math.Max(from.Radius,path.Spec.Width*.5f);
             to.Radius=Math.Max(to.Radius,path.Spec.Width*.5f);
         }
@@ -105,7 +126,27 @@ namespace Metropolis.Foundation
         readonly List<RoadNode> nodes = new List<RoadNode>();
         readonly List<RoadEdge> edges = new List<RoadEdge>();
         readonly List<float> cuts = new List<float>();
-        readonly Stack<(int index,RoadPath removed,int funds)> history = new Stack<(int,RoadPath,int)>();
+        // One splice is one command, even when a single path becomes three pieces.
+        sealed class Edit
+        {
+            public int Index, Cost;
+            public RoadPath[] Before, After;
+        }
+        readonly Stack<Edit> history=new Stack<Edit>(), future=new Stack<Edit>();
+        readonly Dictionary<RoadPath,float[]> splits=new Dictionary<RoadPath,float[]>();
+        readonly Dictionary<(int,int),List<RoadNode>> nodeIndex=new Dictionary<(int,int),List<RoadNode>>();
+        readonly List<List<RoadNode>> buckets=new List<List<RoadNode>>();
+        public bool CanUndo => history.Count!=0;
+        public bool CanRedo => future.Count!=0;
+        public V ChangeMin { get; private set; }
+        public V ChangeMax { get; private set; }
+        public int RaisedLevels { get; private set; }
+        public int RecutCount { get; private set; }
+        public readonly HashSet<int> DirtyBatches=new HashSet<int>();
+        public static int Batch(V point) => (int)((point.X+1536)/256)+16*(int)((point.Y+1536)/256);
+        public bool Affected(V min,V max,float padding=0) =>
+            min.X<=ChangeMax.X+padding && min.Y<=ChangeMax.Y+padding &&
+            max.X>=ChangeMin.X-padding && max.Y>=ChangeMin.Y-padding;
         public IReadOnlyList<RoadPath> Paths => paths;
         public IReadOnlyList<RoadEdge> Edges => edges;
         public IReadOnlyList<RoadNode> Nodes => nodes;
@@ -168,7 +209,9 @@ namespace Metropolis.Foundation
 
         static float Cross(V a,V b) => a.X*b.Y-a.Y*b.X;
         static bool Outside(V p) => !(Math.Abs(p.X)<=RegionMap.Limit && Math.Abs(p.Y)<=RegionMap.Limit);
-        public RoadError Check(RoadPath path)
+        public RoadError Check(RoadPath path) => Validate(path,null,path.Cost);
+
+        RoadError Validate(RoadPath path,RoadPath replacing,int cost)
         {
             float half=path.Spec.Width*.5f;
             if (path.Length<Math.Max(8,half*1.5f)) return RoadError.Short;
@@ -196,6 +239,7 @@ namespace Metropolis.Foundation
             cuts.Clear();
             foreach (var other in paths)
             {
+                if(other==replacing) continue;
                 RoadError error=Intersect(path,other,cuts,true);
                 if (error!=RoadError.None) return error;
             }
@@ -216,7 +260,7 @@ namespace Metropolis.Foundation
                 float gap=cuts[i]-cuts[i-1];
                 if (gap>.05f && gap<Math.Max(5,half)) return RoadError.Conflict;
             }
-            return path.Cost>Funds ? RoadError.Funds : RoadError.None;
+            return cost>Funds ? RoadError.Funds : RoadError.None;
         }
 
         // Return distances along A. Collinear links may meet, but never share a span.
@@ -293,54 +337,192 @@ namespace Metropolis.Foundation
             return false;
         }
 
+        public bool PickEdge(V point,out RoadEdge hit)
+        {
+            float best=float.MaxValue;
+            hit=default;
+            foreach(var edge in edges)
+            {
+                var p=edge.Path;
+                float radius=p.Spec.Width*.5f+1;
+                if(V.DistanceSquared(point,V.Clamp(point,p.Min,p.Max))>Math.Min(best,radius*radius)) continue;
+                V a=p.At(edge.Start);
+                int i=p.Metres.BinarySearch(edge.Start);
+                for(i=i<0 ? ~i : i+1;i<p.Points.Count;i++)
+                {
+                    V b=p.Metres[i]>=edge.End ? p.At(edge.End) : p.Points[i];
+                    float d=V.DistanceSquared(point,Project(point,a,b));
+                    if(d<best && d<=radius*radius) { best=d; hit=edge; }
+                    if(p.Metres[i]>=edge.End) break;
+                    a=b;
+                }
+            }
+            return hit.Path!=null;
+        }
+
         public RoadError Build(RoadPath path)
         {
             RoadError e=Check(path);
-            if (e!=RoadError.None) return e;
-            history.Push((paths.Count,null,Funds));
-            paths.Add(path.Copy()); Funds-=path.Cost;
-            Rebuild(); return e;
+            if(e==RoadError.None) Commit(paths.Count,null,new[]{path.Copy()},path.Cost);
+            return e;
         }
 
         public bool Remove(RoadPath path)
         {
             int index=paths.IndexOf(path);
-            if (index<0) return false;
-            history.Push((index,path,Funds));
-            paths.RemoveAt(index); Rebuild(); return true;
+            if(index<0) return false;
+            Commit(index,path,Array.Empty<RoadPath>(),0);
+            return true;
+        }
+
+        public bool Remove(RoadEdge edge)
+        {
+            if(!edges.Contains(edge)) return false;
+            Replace(edge,null,0);
+            return true;
+        }
+
+        public RoadError Upgrade(RoadEdge edge,RoadKind kind,bool commit=true)
+        {
+            if(!edges.Contains(edge)) return RoadError.Conflict;
+            if(kind==edge.Path.Kind) return RoadError.SameKind;
+            var segment=edge.Path.Slice(edge.Start,edge.End,kind);
+            int cost=edge.UpgradeCost(kind);
+            RoadError error=Validate(segment,edge.Path,cost);
+            if(commit && error==RoadError.None) Replace(edge,segment,cost);
+            return error;
+        }
+
+        void Replace(RoadEdge edge,RoadPath replacement,int cost)
+        {
+            var path=edge.Path;
+            var parts=new List<RoadPath>(3);
+            if(edge.Start>.05f) parts.Add(path.Slice(0,edge.Start,path.Kind));
+            if(replacement!=null) parts.Add(replacement);
+            if(path.Length-edge.End>.05f) parts.Add(path.Slice(edge.End,path.Length,path.Kind));
+            Commit(paths.IndexOf(path),path,parts.ToArray(),cost);
+        }
+
+        void Commit(int index,RoadPath old,RoadPath[] parts,int cost)
+        {
+            var edit=new Edit { Index=index, Before=old==null?Array.Empty<RoadPath>():new[]{old}, After=parts, Cost=cost };
+            Apply(edit,true);
+            history.Push(edit);
+            future.Clear();
         }
 
         public bool Undo()
         {
-            if (history.Count==0) return false;
-            var state=history.Pop();
-            if (state.removed==null) paths.RemoveAt(state.index);
-            else paths.Insert(state.index,state.removed);
-            Funds=state.funds;
-            Rebuild(); return true;
+            if(!CanUndo) return false;
+            var edit=history.Pop();
+            Apply(edit,false); future.Push(edit);
+            return true;
+        }
+
+        public bool Redo()
+        {
+            if(!CanRedo) return false;
+            var edit=future.Pop();
+            Apply(edit,true); history.Push(edit);
+            return true;
+        }
+
+        void Apply(Edit edit,bool forward)
+        {
+            var remove=forward?edit.Before:edit.After;
+            var insert=forward?edit.After:edit.Before;
+            ChangeMin=new V(float.MaxValue); ChangeMax=new V(float.MinValue);
+            foreach(var path in remove) { Include(path); splits.Remove(path); }
+            foreach(var path in insert) Include(path);
+            DirtyBatches.Clear();
+            MarkBatches();
+            paths.RemoveRange(edit.Index,remove.Length);
+            paths.InsertRange(edit.Index,insert);
+            Funds+=forward?-edit.Cost:edit.Cost;
+            Rebuild();
+            MarkBatches();
+
+            void Include(RoadPath p)
+            {
+                var margin=new V(p.Spec.Width*.5f+16);
+                ChangeMin=V.Min(ChangeMin,p.Min-margin);
+                ChangeMax=V.Max(ChangeMax,p.Max+margin);
+            }
+        }
+
+        // The anchor of a continuous strip can be far from the edit. Follow
+        // only degree-two continuations, before and after the graph changes.
+        readonly Dictionary<RoadNode,List<int>> incident=new Dictionary<RoadNode,List<int>>();
+        readonly List<List<int>> adjacency=new List<List<int>>();
+        internal List<int> Incident(RoadNode node) => incident[node];
+        readonly HashSet<int> marked=new HashSet<int>();
+        readonly Queue<int> pending=new Queue<int>();
+        void MarkBatches()
+        {
+            marked.Clear();
+            for(int i=0;i<edges.Count;i++)
+            {
+                var p=edges[i].Path;
+                if(Affected(p.Min,p.Max,32) && marked.Add(i)) pending.Enqueue(i);
+            }
+            while(pending.Count!=0)
+            {
+                var edge=edges[pending.Dequeue()];
+                Visit(edge.From); Visit(edge.To);
+            }
+            void Visit(RoadNode node)
+            {
+                DirtyBatches.Add(Batch(node.Point));
+                if(node.Degree!=2) return;
+                foreach(int i in incident[node]) if(marked.Add(i)) pending.Enqueue(i);
+            }
         }
 
         RoadNode Node(V point,int level)
         {
-            foreach(var n in nodes) if (n.Level==level && V.DistanceSquared(n.Point,point)<.0025f) return n;
+            int x=(int)MathF.Floor(point.X),y=(int)MathF.Floor(point.Y);
+            for(int i=x-1;i<=x+1;i++)
+            for(int j=y-1;j<=y+1;j++)
+                if(nodeIndex.TryGetValue((i,j),out var nearby))
+                    foreach(var n in nearby)
+                        if(n.Level==level && V.DistanceSquared(n.Point,point)<.0025f) return n;
+            if(!nodeIndex.TryGetValue((x,y),out var list))
+            {
+                if(nodeIndex.Count==buckets.Count) buckets.Add(new List<RoadNode>());
+                list=buckets[nodeIndex.Count]; list.Clear(); nodeIndex.Add((x,y),list);
+            }
             var result=new RoadNode(point,level);
-            nodes.Add(result); return result;
+            list.Add(result); nodes.Add(result);
+            if(incident.Count==adjacency.Count) adjacency.Add(new List<int>(2));
+            var links=adjacency[incident.Count];
+            links.Clear();
+            incident.Add(result,links);
+            return result;
         }
 
         void Rebuild()
         {
-            nodes.Clear(); edges.Clear();
+            nodes.Clear(); edges.Clear(); incident.Clear(); nodeIndex.Clear(); RecutCount=RaisedLevels=0;
             foreach(var path in paths)
             {
-                cuts.Clear(); cuts.Add(path.Length);
-                foreach(var other in paths) if (other!=path) Intersect(path,other,cuts,false);
-                cuts.Sort();
+                if(path.Level>0) RaisedLevels|=1<<path.Level;
+                // Expensive polyline intersections are invalidated spatially.
+                // Reassemble adjacency in path order for deterministic undo.
+                if(!splits.TryGetValue(path,out var stations) || Affected(path.Min,path.Max))
+                {
+                    RecutCount++;
+                    cuts.Clear(); cuts.Add(path.Length);
+                    foreach(var other in paths) if(other!=path) Intersect(path,other,cuts,false);
+                    cuts.Sort();
+                    splits[path]=stations=cuts.ToArray();
+                }
                 float start=0;
                 RoadNode from=Node(path.Points[0],path.Level);
-                foreach(float end in cuts)
+                foreach(float end in stations)
                 {
-                    if (end-start<.05f) continue;
+                    if(end-start<.05f) continue;
                     RoadNode to=Node(path.At(end),path.Level);
+                    incident[from].Add(edges.Count); incident[to].Add(edges.Count);
                     edges.Add(new RoadEdge(from,to,path,start,end));
                     start=end; from=to;
                 }

@@ -85,7 +85,7 @@ namespace Metropolis.Foundation
 
         void Select(Vector2 uv)
         {
-            if (reviewing || !orbit.Pick(uv,out var point)) { Command("clear"); return; }
+            if (reviewing || !orbit.Pick(uv,out var point,roads?.Network)) { Command("clear"); return; }
             if (roads!=null && roads.Active)
             {
                 if (!ui.Hidden && !ui.IsModal) ui.ClickRoad(point);
