@@ -60,6 +60,8 @@ namespace Metropolis.Foundation
             Hide(); Error=RoadError.None;
         }
 
+        public void BuildTrafficExample() => TrafficExample.Build(Network,Changed);
+
         void Changed()
         {
             Cancel();

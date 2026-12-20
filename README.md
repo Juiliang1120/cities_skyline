@@ -1,6 +1,6 @@
 # Project Metropolis
 
-原創城市模擬專案。Phase 02 道路建造已完成本輪驗收，結果為有條件通過。請先讀[開發規範](AGENTS.md)與[專案狀態](docs/PROJECT_STATUS.md)。
+原創城市模擬專案。Phase 02 道路建造有條件通過，目前開發 Phase 03 交通模擬。請先讀[開發規範](AGENTS.md)與[專案狀態](docs/PROJECT_STATUS.md)。
 
 ## 各階段驗收報告
 
@@ -9,6 +9,12 @@
 | [Phase 00 最終驗收報告 PDF](docs/phases/Phase00-acceptance.pdf) | 2026-12-18 | 有條件通過，技術測試 10/10，視覺審查待補 | [環境與效能基準](docs/phases/00.md) |
 | [Phase 01 最終驗收報告 PDF](docs/phases/Phase01-acceptance.pdf) | 2026-12-19 | 有條件通過。Edit Mode 28/28，複驗未再出現兩則訊息，持續追蹤記憶體 | [實機紀錄與複驗結果](docs/phases/01.md#複驗結果) |
 | [Phase 02 最終驗收報告 PDF](docs/phases/Phase02-acceptance.pdf) | 2026-12-20 | 有條件通過。Edit Mode 77/77，Mac 版 11 張畫面與分段拆除流程已確認 | [道路驗收結果](docs/phases/02.md#驗收結果) |
+
+## Phase 03 · 青嶼灣交通模擬（開發中）
+
+1. 在 Unity 停止播放，選 **Metropolis → Phase 03 → Open Traffic**，按 Play。場景已鋪好可編輯的測試路網。原本的 Roads 場景仍從空白路網開始。
+2. 點底部「交通」切換測試車流，查看在途數、均速、排隊和抵達數。「停發」會讓車輛跑完現有行程。成功編輯道路後會重新開始測試車流。
+3. **Metropolis → Phase 03 → Build and Review Mac** 會建置並啟動獨立版，拍攝三張畫面。詳見[試玩、量測與實機驗收](docs/phases/03.md)。
 
 ## Phase 02 · 青嶼灣道路建造
 

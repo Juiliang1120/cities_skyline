@@ -18,6 +18,14 @@ internal static class WorldSetup
     const string RoadBuild = "Metropolis/Phase 02/Build Mac Roads";
     const string Review = "Metropolis/Phase 02/Build and Review Mac";
 
+    const string Traffic = Base + "Traffic.unity";
+    const string TrafficMenu = "Metropolis/Phase 03/Open Traffic";
+    const string TrafficBuild = "Metropolis/Phase 03/Build Mac Traffic";
+    const string TrafficReview = "Metropolis/Phase 03/Build and Review Mac";
+
+    [MenuItem(TrafficMenu, true)]
+    [MenuItem(TrafficBuild, true)]
+    [MenuItem(TrafficReview, true)]
     [MenuItem(RoadMenu, true)]
     [MenuItem(RoadBuild, true)]
     [MenuItem(Review, true)]
@@ -41,6 +49,15 @@ internal static class WorldSetup
 
     [MenuItem(BuildMenu)]
     static void Build() => BuildPlayer("MetropolisWorld",false,World,Type);
+
+    [MenuItem(TrafficMenu)]
+    static void OpenTraffic() => Open(Traffic);
+
+    [MenuItem(TrafficBuild)]
+    static void BuildTraffic() => BuildPlayer("MetropolisTraffic",false,Traffic);
+
+    [MenuItem(TrafficReview)]
+    static void ReviewTraffic() => BuildPlayer("MetropolisTraffic",true,Traffic);
 
     [MenuItem(RoadMenu)]
     static void OpenRoads() => Open(Roads);
@@ -72,8 +89,9 @@ internal static class WorldSetup
         Debug.Log("Built " + output);
         if (review)
         {
+            string flag=scenes[0]==Traffic ? "-trafficReview" : "-roadsReview";
             var start = new System.Diagnostics.ProcessStartInfo("/usr/bin/open",
-                "-n \""+Path.GetFullPath(output)+"\" --args -roadsReview") { UseShellExecute=false };
+                "-n \""+Path.GetFullPath(output)+"\" --args "+flag) { UseShellExecute=false };
             using (System.Diagnostics.Process.Start(start)) { }
             return;
         }

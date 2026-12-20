@@ -1,5 +1,13 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
   <ui:VisualElement name="dock">
+    <ui:VisualElement name="trafficTray" class="row">
+      <ui:Label name="flowTitle"/>
+      <ui:Button name="flowOff"/><ui:Button name="flowLight"/><ui:Button name="flowNormal"/><ui:Button name="flowHeavy"/>
+      <ui:Label name="carsTitle"/><ui:Label name="carsValue" class="number"/>
+      <ui:Label name="speedTitle"/><ui:Label name="speedValue" class="number"/>
+      <ui:Label name="queueTitle"/><ui:Label name="queueValue" class="number"/>
+      <ui:Label name="arrivalsTitle"/><ui:Label name="arrivalsValue" class="number"/>
+    </ui:VisualElement>
     <ui:VisualElement name="roadTray" class="row">
       <ui:Button name="road0" class="option thumbnail"><ui:VisualElement name="road0Art" picking-mode="Ignore" class="art"/><ui:Label name="road0Caption" picking-mode="Ignore" /></ui:Button>
       <ui:Button name="road1" class="option thumbnail"><ui:VisualElement name="road1Art" picking-mode="Ignore" class="art"/><ui:Label name="road1Caption" picking-mode="Ignore" /></ui:Button>

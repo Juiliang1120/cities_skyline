@@ -86,7 +86,9 @@ namespace Metropolis.Foundation
                 });
                 tools[Types[i]].RegisterCallback<PointerLeaveEvent>(e=>{if(hovered==index) DismissInfo();});
             }
-            foreach(string id in new[]{"zones","build","bus","power","water","trees"}) tools[id].SetEnabled(false);
+            foreach(string id in new[]{"zones","build","power","water","trees"}) tools[id].SetEnabled(false);
+            tools["bus"].SetEnabled(flow!=null);
+            ToggleTraffic(flow!=null);
             Show("mini",false);
             UpdateTools();
         }
@@ -121,6 +123,7 @@ namespace Metropolis.Foundation
             root.Q("balance").tooltip=L("Road budget","道路預算");
             labels["keys"].text+=L("\nRoads: click start, optional bend, then end. Esc steps back.",
                 "\n道路：點起點、曲線控制點（直線略過）、終點。Esc 退一步。");
+            if(flow!=null) LocalizeTraffic();
             DismissInfo();
             UpdateTools();
         }

@@ -37,9 +37,9 @@ namespace Metropolis.Foundation
         void Show(string id, bool visible) => root.Q(id).style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         void Active(string id, bool value) => tools[id].EnableInClassList("chosen",value);
 
-        public AtlasHud(UIDocument doc, SurveyCamera camera, Texture2D mini, Action<string> send, Action<Vector2> select, RoadTool editor, RoadArt icons)
+        public AtlasHud(UIDocument doc, SurveyCamera camera, Texture2D mini, Action<string> send, Action<Vector2> select, RoadTool editor, RoadArt icons, TrafficSimulation simulation=null)
         {
-            roads=editor; art=icons;
+            roads=editor; art=icons; flow=simulation;
             command = send;
             orbit = camera;
             pick = select;
@@ -363,7 +363,11 @@ namespace Metropolis.Foundation
 
         public bool RoadCommand(string id)
         {
-            if(roads==null || IsModal || Hidden || !roads.Command(id)) return false;
+            if(roads==null || IsModal || Hidden) return false;
+            if(flow!=null && TrafficCommand(id)) return true;
+            if(!roads.Command(id)) return false;
+            if(roads.Active && trafficOpen) ToggleTraffic(false);
+            flow?.Synchronize();
             DismissInfo(); UpdateTools();
             if(selected.HasValue && (id=="undo" || id=="redo")) Selection(selected);
             return true;
@@ -372,6 +376,7 @@ namespace Metropolis.Foundation
         public void Refresh(SimulationClock clock, string metrics)
         {
             if (Hidden) return;
+            if(trafficOpen) RefreshTraffic();
             long minute = clock.Tick / SimulationClock.Hz + 480;
             if (displayedMinute != minute)
             {

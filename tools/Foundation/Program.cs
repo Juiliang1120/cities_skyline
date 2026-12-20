@@ -104,6 +104,36 @@ static class Program
         Console.WriteLine($"PASS 120 isolated edits, 1/{batches.Count} batches, CPU mesh P50/P95 ms local {local[59]:F4}/{local[113]:F4}, full {global[59]:F4}/{global[113]:F4}");
     }
 
+    static void CheckTraffic()
+    {
+        var map=new RegionMap();
+        var net=new RoadNetwork(map.NaturalHeight);
+        TrafficExample.Build(net,()=>map.Grade(net));
+        var traffic=new TrafficSimulation(net);
+        traffic.SetDemand(TrafficDemand.Heavy);
+        for(int i=0;i<4500;i++) traffic.Step();
+        Require(traffic.Count>0 && traffic.Completed>0 && traffic.Queued>0,"Traffic warm-up");
+        var samples=new double[3000];
+        int peak=0;
+        long bytes=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<samples.Length;i++)
+        {
+            long start=Stopwatch.GetTimestamp();
+            traffic.Step();
+            samples[i]=Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+            peak=Math.Max(peak,traffic.Count);
+        }
+        bytes=GC.GetAllocatedBytesForCurrentThread()-bytes;
+        Array.Sort(samples);
+        Console.WriteLine($"Traffic: {peak} peak cars, {samples.Length} ticks, P50 {samples[1499]:F2} us, P95 {samples[2849]:F2} us, P99 {samples[2969]:F2} us, {bytes} B");
+        Require(bytes==0,"Traffic tick allocated");
+        long trips=traffic.Completed+traffic.Count;
+        traffic.SetDemand(TrafficDemand.Off);
+        for(int i=0;i<36000 && traffic.Count>0;i++) traffic.Step();
+        Require(traffic.Completed==trips && traffic.Count==0,"Traffic drain");
+        Console.WriteLine($"PASS {trips} trips arrived after closing departures");
+    }
+
     static void Main()
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -141,6 +171,7 @@ static class Program
         var map = new RegionMap();
         ms=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         CheckRoads(map);
+        CheckTraffic();
         CheckLocalMeshes(map);
         var second = new RegionMap();
         int wet=0, dry=0;

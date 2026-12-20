@@ -11,6 +11,9 @@ namespace Metropolis.Foundation
         [SerializeField] bool typography = false;
         [SerializeField] bool construction = false;
         [SerializeField] RoadArt roadArt = new RoadArt();
+        [SerializeField] bool traffic = false;
+        TrafficSimulation flow;
+        TrafficMesh vehicles;
         RoadTool roads;
         readonly SimulationClock clock = new SimulationClock();
         readonly TickScheduler scheduler = new TickScheduler();
@@ -45,8 +48,16 @@ namespace Metropolis.Foundation
                 rig.transform.SetParent(transform,false);
                 rig.SetActive(false);
                 region = new RegionMap();
-                land = new Landscape(transform,region,construction);
-                if(construction) roads=new RoadTool(transform,region,land);
+                bool editable=construction || traffic;
+                land = new Landscape(transform,region,editable);
+                if(editable) roads=new RoadTool(transform,region,land);
+                if(traffic)
+                {
+                    roads.BuildTrafficExample();
+                    flow=new TrafficSimulation(roads.Network);
+                    vehicles=new TrafficMesh(transform,region);
+                    scheduler.EveryTick+=StepTraffic;
+                }
                 orbit = new SurveyCamera(rig.AddComponent<Camera>(),region);
                 // PanelSettings checks its theme during OnEnable, before CreateInstance returns.
                 var template = Resources.Load<PanelSettings>("Atlas/WorldPanel");
@@ -60,8 +71,9 @@ namespace Metropolis.Foundation
 #if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
                 MacGestures.Start();
 #endif
-                ui = new AtlasHud(document,orbit,land.Overview,command,Select,roads,roadArt);
-                if (construction)
+                ui = new AtlasHud(document,orbit,land.Overview,command,Select,roads,roadArt,flow);
+                if(traffic) TrafficView();
+                else if (construction)
                 {
                     orbit.Focus(300,-80);
                     orbit.Zoom(-.28f);
@@ -73,7 +85,9 @@ namespace Metropolis.Foundation
                 ui.Refresh(clock,string.Empty);
                 previous = sampleTime = Now;
                 sampleTick = clock.Tick;
-                if (construction && Array.IndexOf(Environment.GetCommandLineArgs(),"-roadsReview")>=0)
+                if(traffic && Array.IndexOf(Environment.GetCommandLineArgs(),"-trafficReview")>=0)
+                    StartCoroutine(ReviewTraffic());
+                else if (!traffic && construction && Array.IndexOf(Environment.GetCommandLineArgs(),"-roadsReview")>=0)
                     StartCoroutine(ReviewRoads());
             }
             catch
@@ -81,6 +95,17 @@ namespace Metropolis.Foundation
                 enabled = false;
                 throw;
             }
+        }
+
+        void StepTraffic(long tick) => flow.Step();
+
+        void TrafficView()
+        {
+            orbit.Reset();
+            orbit.Focus(360,-150);
+            orbit.Zoom(-.69f);
+            orbit.Drag(new Vector2(-18/.27f,-17/.22f),Screen.height,true);
+            orbit.Move(1,true);
         }
 
         void Select(Vector2 uv)
@@ -116,7 +141,7 @@ namespace Metropolis.Foundation
                 case "fast": clock.SetSpeed(2); break;
                 case "max": clock.SetSpeed(4); break;
                 case "lines": lines = !lines; land.Contours(lines); break;
-                case "home": orbit.Reset(); break;
+                case "home": if(traffic) TrafficView(); else orbit.Reset(); break;
                 case "focus":
                     if (selection.HasValue) orbit.Focus(selection.Value.x,selection.Value.z);
                     break;
@@ -145,6 +170,11 @@ namespace Metropolis.Foundation
             if (Application.isFocused) orbit.KeyboardInput(dt,command,ui.IsModal);
             orbit.Move(dt);
             ui.RoadFrame();
+            if(flow!=null)
+            {
+                flow.Synchronize();
+                vehicles.Draw(flow,(float)clock.Alpha);
+            }
             frames++;
             if (now-sampleTime < 250000) return;
             double seconds = (now-sampleTime)*.000001;
@@ -189,6 +219,8 @@ namespace Metropolis.Foundation
             clock.Stepped -= scheduler.Dispatch;
             if (rig) { rig.SetActive(false); Destroy(rig); }
             if (panel) Destroy(panel);
+            scheduler.EveryTick-=StepTraffic;
+            vehicles?.Dispose(); vehicles=null; flow=null;
             roads?.Dispose(); roads=null;
             land?.Dispose();
             land = null;

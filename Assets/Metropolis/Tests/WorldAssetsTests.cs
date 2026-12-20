@@ -64,6 +64,20 @@ namespace Metropolis.Foundation.Tests
         }
 
         [Test]
+        public void TrafficSceneAndDemandControlsAreAvailable()
+        {
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Metropolis/Scenes/Traffic.unity"));
+            var dock=Resources.Load<VisualTreeAsset>("Atlas/RoadDock").CloneTree();
+            foreach(var id in new[]{"bus","flowOff","flowLight","flowNormal","flowHeavy"})
+                Assert.IsNotNull(dock.Q<Button>(id),id);
+            foreach(var id in new[]{"carsValue","speedValue","queueValue","arrivalsValue"})
+                Assert.IsNotNull(dock.Q<Label>(id),id);
+            var font=Resources.Load<Font>("Fonts/NotoSansTC");
+            foreach(char c in "交通測試車流停發低一般高車輛均速排隊抵達請先鋪路")
+                Assert.IsTrue(font.HasCharacter(c),c.ToString());
+        }
+
+        [Test]
         public void TerrainShaderAndTypefaceResourcesAreAvailable()
         {
             var shader = Resources.Load<Shader>("Atlas/Coast");

@@ -1,0 +1,57 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+
+namespace Metropolis.Foundation
+{
+    public sealed partial class WorldSession
+    {
+        IEnumerator ReviewTraffic()
+        {
+            reviewing=true;
+            try
+            {
+                string folder=Path.Combine(Application.persistentDataPath,"TrafficReviews",
+                    DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));
+                Directory.CreateDirectory(folder);
+                void Run(int seconds)
+                {
+                    for(int i=0;i<seconds*10;i++) clock.Advance(100000);
+                    vehicles.Draw(flow,(float)clock.Alpha);
+                    ui.Refresh(clock,string.Empty);
+                }
+                yield return null;
+                Run(60);
+                if(flow.Completed==0 || flow.Count==0) throw new InvalidOperationException("No test traffic");
+                yield return Capture(folder,"01-traffic");
+                ui.RoadCommand("flowHeavy");
+                ui.Handle("language");
+                orbit.Focus(270,-130);
+                orbit.Zoom(-.8f); orbit.Zoom(-.46f); orbit.Move(1,true);
+                Run(73);
+                if(flow.Queued==0) throw new InvalidOperationException("No traffic queue");
+                yield return Capture(folder,"02-junction");
+                ui.Handle("language");
+                TrafficView();
+                ui.RoadCommand("flowOff");
+                for(int i=0;i<120 && flow.Count>0;i++)
+                {
+                    Run(10);
+                    if(i%10==0) yield return null;
+                }
+                if(flow.Count!=0) throw new InvalidOperationException("Queue did not drain");
+                yield return Capture(folder,"03-drained");
+                ui.RoadCommand("flowNormal");
+                Debug.Log("Traffic review captured: "+folder);
+                Application.OpenURL(new Uri(folder+Path.DirectorySeparatorChar).AbsoluteUri);
+            }
+            finally
+            {
+                previous=sampleTime=Now;
+                sampleTick=clock.Tick;
+                reviewing=false;
+            }
+        }
+    }
+}

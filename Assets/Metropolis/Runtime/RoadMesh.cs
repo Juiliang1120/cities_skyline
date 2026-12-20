@@ -14,16 +14,16 @@ namespace Metropolis.Foundation
         readonly List<Color32> colors=new List<Color32>();
         public readonly RoadGeometry Shape;
 
-        public RoadMesh(Transform host, RegionMap map, bool preview)
+        public RoadMesh(Transform host, RegionMap map, bool preview, bool traffic=false)
         {
             var shader=Resources.Load<Shader>("Atlas/Road");
             if(!shader || !shader.isSupported) throw new InvalidOperationException("Road shader unavailable");
             Shape=new RoadGeometry(map);
-            material=new Material(shader) { renderQueue=preview?3001:3000 };
-            root=new GameObject(preview?"Road preview":"Road network");
+            material=new Material(shader) { renderQueue=traffic?3002:preview?3001:3000 };
+            root=new GameObject(traffic?"Traffic":preview?"Road preview":"Road network");
             root.transform.SetParent(host,false);
             mesh=new Mesh { name=root.name, indexFormat=IndexFormat.UInt32 };
-            if(preview) mesh.MarkDynamic();
+            if(preview || traffic) mesh.MarkDynamic();
             root.AddComponent<MeshFilter>().sharedMesh=mesh;
             var renderer=root.AddComponent<MeshRenderer>();
             renderer.sharedMaterial=material;
