@@ -46,6 +46,13 @@ namespace Metropolis.Foundation
             {
                 float t = i/(float)steps;
                 V p = handle.HasValue ? V.Lerp(V.Lerp(a,c,t),V.Lerp(c,b,t),t) : V.Lerp(a,b,t);
+                // Weighted interpolation can move a constant coordinate by one ULP.
+                // Preserve exact axis alignment so the full width fits at the boundary.
+                if(!handle.HasValue)
+                {
+                    if(a.X==b.X) p.X=a.X;
+                    if(a.Y==b.Y) p.Y=a.Y;
+                }
                 float d = V.Distance(p,Points[Points.Count-1]);
                 if (d < .0001f) continue;
                 Metres.Add(handle.HasValue ? Length+d : V.Distance(a,b)*t); Points.Add(p);
@@ -160,13 +167,26 @@ namespace Metropolis.Foundation
         }
 
         public static V Grid(V p) => new V(MathF.Round(p.X/8)*8,MathF.Round(p.Y/8)*8);
+        // Snap one coordinate only. The normal footprint, water and slope checks still apply.
+        public static V SnapBoundary(V p)
+        {
+            float x=Math.Abs(Math.Abs(p.X)-RegionMap.Limit);
+            float z=Math.Abs(Math.Abs(p.Y)-RegionMap.Limit);
+            if(Math.Min(x,z)>8) return p;
+            return x<=z ? new V(Math.Sign(p.X)*RegionMap.Limit,p.Y) :
+                new V(p.X,Math.Sign(p.Y)*RegionMap.Limit);
+        }
+
         public static V Angle(V start, V end, V axis)
         {
             V v=end-start;
             float a=MathF.Atan2(axis.Y,axis.X);
             const float step=MathF.PI/12;
             a+=MathF.Round((MathF.Atan2(v.Y,v.X)-a)/step)*step;
-            return start+v.Length()*new V(MathF.Cos(a),MathF.Sin(a));
+            V direction=new V(MathF.Cos(a),MathF.Sin(a));
+            if(Math.Abs(direction.X)<.000001f) direction.X=0;
+            if(Math.Abs(direction.Y)<.000001f) direction.Y=0;
+            return start+v.Length()*direction;
         }
 
         public static V Project(V p,V a,V b)

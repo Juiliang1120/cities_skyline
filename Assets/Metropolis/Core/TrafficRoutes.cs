@@ -126,20 +126,37 @@ namespace Metropolis.Foundation
             return 0;
         }
 
-        // Each component uses its own dead ends. A closed ring has no dead ends.
-        internal int[][] TripStops(RoadNetwork network)
+        // Only a road terminating on the playable boundary can admit outside traffic.
+        public static bool IsEntrance(RoadNode node) => node.Degree==1 &&
+            (Math.Abs(node.Point.X)==RegionMap.Limit || Math.Abs(node.Point.Y)==RegionMap.Limit);
+
+        internal readonly struct TripGroup
         {
-            var groups=new List<int[]>();
+            public readonly int[] Entrances, Destinations;
+            public TripGroup(List<int> entrances,List<int> inland)
+            {
+                Entrances=entrances.ToArray();
+                // Until buildings provide destinations, allow a lone entrance to serve inland ends.
+                Destinations=Entrances.Length==1 ? inland.ToArray() : Entrances;
+            }
+        }
+
+        // Group reachable terminals once per road edit. Never fall back to junctions or loops.
+        internal TripGroup[] TripStops(RoadNetwork network)
+        {
+            var groups=new List<TripGroup>();
             var seen=new bool[NodeCount];
             for(int i=0;i<NodeCount;i++)
             {
                 if(seen[i]) continue;
                 int end=1; heap[0]=i; seen[i]=true;
-                var ends=new List<int>();
+                var entrances=new List<int>();
+                var inland=new List<int>();
                 for(int j=0;j<end;j++)
                 {
                     int node=heap[j];
-                    if(network.Nodes[node].Degree==1) ends.Add(node);
+                    if(IsEntrance(network.Nodes[node])) entrances.Add(node);
+                    else if(network.Nodes[node].Degree==1) inland.Add(node);
                     for(int arc=first[node];arc>=0;arc=Lanes[arc].Next)
                     {
                         int next=Lanes[arc].To;
@@ -147,8 +164,9 @@ namespace Metropolis.Foundation
                         seen[next]=true; heap[end++]=next;
                     }
                 }
-                if(end<2) continue;
-                groups.Add(ends.Count>=2 ? ends.ToArray() : heap.AsSpan(0,end).ToArray());
+                if(entrances.Count==0 || entrances.Count+inland.Count<2) continue;
+                entrances.Sort();
+                groups.Add(new TripGroup(entrances,inland));
             }
             return groups.ToArray();
         }

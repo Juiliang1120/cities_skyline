@@ -22,12 +22,17 @@ namespace Metropolis.Foundation
                     ui.Refresh(clock,string.Empty);
                 }
                 yield return null;
-                Run(60);
+                Run(3);
+                if(!flow.TryPose(0,1,out var first) || first.Position.X<RegionMap.Limit-20 || first.Forward.X>=0)
+                    throw new InvalidOperationException("Missing inbound traffic at east boundary");
+                yield return Capture(folder,"00-entry");
+                TrafficView();
+                Run(207);
                 if(flow.Completed==0 || flow.Count==0) throw new InvalidOperationException("No test traffic");
                 yield return Capture(folder,"01-traffic");
                 ui.RoadCommand("flowHeavy");
                 ui.Handle("language");
-                orbit.Focus(270,-130);
+                orbit.Focus(440,-130);
                 orbit.Zoom(-.8f); orbit.Zoom(-.46f); orbit.Move(1,true);
                 Run(73);
                 if(flow.Queued==0) throw new InvalidOperationException("No traffic queue");

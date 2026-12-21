@@ -5,6 +5,7 @@ namespace Metropolis.Foundation.Tests
 {
     public sealed class TrafficTests
     {
+        const int Limit=RegionMap.Limit;
         static RoadNetwork Flat() => new RoadNetwork((x,z)=>10);
         static void Add(RoadNetwork graph,V a,V b,RoadKind kind=RoadKind.Street,V? bend=null,int level=0)
         {
@@ -48,13 +49,95 @@ namespace Metropolis.Foundation.Tests
             var flow=new TrafficSimulation(net);
             Run(flow,60);
             Assert.IsFalse(flow.HasRoutes);
-            Add(net,V.Zero,new V(100,0));
+            Add(net,new V(-Limit,0),new V(-Limit+100,0));
             Add(net,new V(0,200),new V(100,200));
             Assert.IsFalse(flow.Dispatch(0,2));
             Assert.IsFalse(flow.Dispatch(0,0));
+            Assert.IsFalse(flow.Dispatch(1,0));
+            Assert.IsFalse(flow.Dispatch(2,3));
             Assert.AreEqual(0,flow.Count);
-            Run(flow,900);
+            Assert.AreEqual(1,flow.EntranceCount);
+            for(int i=0;i<900;i++)
+            {
+                flow.Step();
+                for(int j=0;j<TrafficSimulation.Capacity;j++)
+                    if(flow.TryPose(j,1,out var pose))
+                    {
+                        Assert.Less(pose.Position.X,-Limit+100);
+                        Assert.Greater(pose.Forward.X,0);
+                    }
+            }
             Assert.GreaterOrEqual(flow.Completed,2);
+        }
+
+        [TestCase(1,0,RoadKind.Alley)]
+        [TestCase(-1,0,RoadKind.Street)]
+        [TestCase(0,1,RoadKind.Avenue)]
+        [TestCase(0,-1,RoadKind.Boulevard)]
+        public void ReverseDrawnApproachOnlyAdmitsTrafficAtTheBoundary(int x,int z,RoadKind kind)
+        {
+            var net=Flat();
+            V outward=new V(x,z);
+            Add(net,outward*(Limit-100),outward*(Limit-1),kind);
+            var flow=new TrafficSimulation(net);
+            flow.SetDemand(TrafficDemand.Heavy);
+            Run(flow,1200);
+            Assert.IsFalse(flow.HasRoutes);
+            Assert.AreEqual(0,flow.Count+flow.Completed);
+            Assert.IsFalse(flow.Dispatch(1,0));
+            Assert.AreEqual(outward*(Limit-9),RoadNetwork.SnapBoundary(outward*(Limit-9)));
+            V edge=RoadNetwork.SnapBoundary(outward*(Limit-5));
+            Assert.AreEqual(outward*Limit,edge);
+            Assert.IsTrue(net.Undo());
+            Add(net,outward*(Limit-100),edge,kind);
+            flow.Step();
+            Assert.IsTrue(flow.TryPose(0,0,out var car));
+            Assert.AreEqual(Limit-2.3f,V.Dot(car.Position,outward),.001f);
+            Assert.AreEqual(-outward,car.Forward);
+        }
+
+        [Test]
+        public void CardinalSnapsAtFractionalCoordinatesStillRespectTheFullWidth()
+        {
+            var net=Flat();
+            var path=new RoadPath();
+            foreach(var axis in new[]{V.UnitX,V.UnitY,-V.UnitX,-V.UnitY})
+            {
+                V side=new V(axis.Y,-axis.X);
+                for(int i=-500;i<500;i++)
+                {
+                    V a=axis*850+side*(i*1.7613f);
+                    V b=RoadNetwork.SnapBoundary(RoadNetwork.Angle(a,a+axis*171,V.UnitX));
+                    path.Trace(a,null,b,RoadKind.Boulevard,0);
+                    Assert.AreEqual(RoadError.None,net.Check(path));
+                    path.Trace(a,null,b+side*20,RoadKind.Boulevard,0);
+                    Assert.AreEqual(RoadError.Bounds,net.Check(path));
+                }
+            }
+        }
+
+        [Test]
+        public void RemovingLastEntranceStopsInlandTrafficUntilReconnected()
+        {
+            var net=Flat();
+            Add(net,new V(800,0),new V(900,0));
+            Add(net,new V(900,0),new V(Limit,0));
+            var flow=new TrafficSimulation(net);
+            flow.Step();
+            Assert.AreEqual(1,flow.Count);
+            Assert.IsTrue(net.Remove(net.Edges[1]));
+            Run(flow,1800);
+            Assert.AreEqual(1,net.Edges.Count);
+            Assert.AreEqual(0,flow.EntranceCount);
+            Assert.AreEqual(0,flow.Count+flow.Completed);
+            Assert.IsTrue(net.Undo());
+            flow.Step();
+            Assert.IsTrue(flow.TryPose(0,0,out var car));
+            Assert.Greater(car.Position.X,Limit-3);
+            Assert.Less(car.Forward.X,0);
+            Assert.IsTrue(net.Redo());
+            Run(flow,1800);
+            Assert.AreEqual(0,flow.Count+flow.Completed);
         }
 
         [TestCase(RoadKind.Alley)]
@@ -64,7 +147,7 @@ namespace Metropolis.Foundation.Tests
         public void RightHandTrafficHonoursSpeedAndElevation(RoadKind kind)
         {
             var net=Flat();
-            Add(net,V.Zero,new V(300,0),kind,null,6);
+            Add(net,new V(-Limit,0),new V(Limit,0),kind,null,6);
             var sim=Manual(net);
             Assert.IsTrue(sim.Dispatch(0,1)); Assert.IsTrue(sim.Dispatch(1,0));
             Run(sim,200);
@@ -81,7 +164,7 @@ namespace Metropolis.Foundation.Tests
         public void FollowingDistanceSurvivesReuseOfDepartedSlot()
         {
             var net=Flat();
-            Add(net,V.Zero,new V(80,0));
+            Add(net,new V(-Limit,0),new V(-Limit+80,0));
             var sim=Manual(net);
             int launched=0;
             for(int i=0;i<1200;i++)
@@ -105,8 +188,9 @@ namespace Metropolis.Foundation.Tests
         public void CrossingHoldsOneApproachThenReleasesBoth()
         {
             var net=Flat();
-            Add(net,new V(-80,0),new V(80,0));
-            Add(net,new V(0,-80),new V(0,80));
+            V center=new V(80-Limit,80-Limit);
+            Add(net,center-new V(80,0),center+new V(80,0));
+            Add(net,center-new V(0,80),center+new V(0,80));
             var flow=Manual(net);
             Assert.IsTrue(flow.Dispatch(0,2)); Assert.IsTrue(flow.Dispatch(3,4));
             bool waited=false;
@@ -118,25 +202,31 @@ namespace Metropolis.Foundation.Tests
                     waited=true;
                     for(int id=0;id<2;id++)
                         if(flow.TryPose(id,1,out var car) && car.Speed<.5f)
-                            Assert.Greater(System.Math.Max(System.Math.Abs(car.Position.X),System.Math.Abs(car.Position.Y))-2.1f,
+                            Assert.Greater(System.Math.Max(System.Math.Abs(car.Position.X-center.X),System.Math.Abs(car.Position.Y-center.Y))-2.1f,
                                 8+4+3,"Front bumper blocks crossing");
                 }
                 if(flow.TryPose(0,1,out var a) && flow.TryPose(1,1,out var b))
-                    Assert.IsFalse(a.Position.Length()<10 && b.Position.Length()<10);
+                    Assert.IsFalse(V.Distance(a.Position,center)<10 && V.Distance(b.Position,center)<10);
             }
             Assert.IsTrue(waited);
             Assert.AreEqual(2,flow.Completed);
         }
 
         [Test]
-        public void ClosedLoopHasReachableStopsAndContinuousCorners()
+        public void ClosedLoopStaysEmptyAndCanBeReachedFromAnExternalRoad()
         {
             var net=Flat();
             V a=V.Zero,b=new V(100,0),c=new V(100,100),d=new V(0,100);
             Add(net,a,b); Add(net,c,b); Add(net,c,d); Add(net,d,a);
-            var flow=Manual(net);
-            Assert.IsTrue(flow.Dispatch(0,2));
-            for(int i=0;i<1500;i++)
+            var flow=new TrafficSimulation(net);
+            Assert.IsFalse(flow.Dispatch(0,2));
+            Run(flow,1500);
+            Assert.IsFalse(flow.HasRoutes);
+            Assert.AreEqual(0,flow.Completed+flow.Count);
+            Add(net,new V(-Limit,0),a);
+            flow.SetDemand(TrafficDemand.Off);
+            Assert.IsTrue(flow.Dispatch(4,2));
+            for(int i=0;i<4500;i++)
             {
                 flow.Step();
                 if(!flow.TryPose(0,0,out var p)) continue;
@@ -145,18 +235,17 @@ namespace Metropolis.Foundation.Tests
                 Assert.AreEqual(1,q.Forward.Length(),.001);
             }
             Assert.AreEqual(1,flow.Completed);
-            flow.SetDemand(TrafficDemand.Normal);
-            Run(flow,1000);
-            Assert.Greater(flow.Completed,1);
         }
 
         [Test]
         public void ReverseCurveFollowsSampledPath()
         {
             var net=Flat();
-            Add(net,V.Zero,new V(100,100),RoadKind.Street,new V(100,0));
+            V origin=new V(0,Limit-120);
+            Add(net,origin,origin+new V(100,100),RoadKind.Street,origin+new V(100,0));
+            Add(net,new V(100,Limit-20),new V(100,Limit));
             var flow=Manual(net);
-            Assert.IsTrue(flow.Dispatch(1,0));
+            Assert.IsTrue(flow.Dispatch(2,0));
             for(int i=0;i<900;i++)
             {
                 flow.Step();
@@ -171,7 +260,7 @@ namespace Metropolis.Foundation.Tests
         public void RevisionsInvalidateTripsButDoNotTouchRoadHistory()
         {
             var net=Flat();
-            Add(net,V.Zero,new V(100,0));
+            Add(net,new V(-Limit,0),new V(-Limit+100,0));
             var flow=Manual(net);
             int balance=net.Funds;
             Assert.IsTrue(flow.Dispatch(0,1));
@@ -187,7 +276,7 @@ namespace Metropolis.Foundation.Tests
             flow.Synchronize();
             Assert.IsFalse(flow.HasRoutes); Assert.AreEqual(0,flow.Count);
             Assert.IsTrue(net.Undo()); Assert.IsTrue(net.Undo());
-            Assert.IsTrue(flow.Dispatch(1,0));
+            Assert.IsTrue(flow.Dispatch(0,1));
             Assert.AreEqual(balance,net.Funds);
             Assert.IsTrue(net.Redo()); Assert.IsTrue(net.Redo());
             flow.Step();
@@ -219,14 +308,57 @@ namespace Metropolis.Foundation.Tests
         }
 
         [Test]
+        public void ThroughTrafficUsesAllThreeBoundaryRoadsAndNeverTheInlandEnds()
+        {
+            var map=new RegionMap();
+            var net=new RoadNetwork(map.NaturalHeight);
+            TrafficExample.Build(net);
+            var sim=new TrafficSimulation(net);
+            int east=0,northStreet=0,northAvenue=0;
+            for(int i=0;i<30*60;i++)
+            {
+                int before=sim.Count;
+                sim.Step();
+                if(sim.Count==before) continue;
+                // In the first minute no vehicle can finish a trip, so new slots are sequential.
+                Assert.IsTrue(sim.TryPose(before,0,out var car));
+                if(car.Forward.X<-.99f)
+                {
+                    Assert.AreEqual(Limit-2.3f,car.Position.X,.001);
+                    Assert.AreEqual(-125.5f,car.Position.Y,.001);
+                    east++;
+                }
+                else
+                {
+                    Assert.Less(car.Forward.Y,-.99f);
+                    Assert.AreEqual(Limit-2.3f,car.Position.Y,.001);
+                    if(car.Position.X<350)
+                    {
+                        Assert.AreEqual(267.2f,car.Position.X,.001);
+                        northStreet++;
+                    }
+                    else
+                    {
+                        Assert.AreEqual(437.8f,car.Position.X,.001);
+                        northAvenue++;
+                    }
+                }
+            }
+            Assert.Greater(east,0); Assert.Greater(northStreet,0); Assert.Greater(northAvenue,0);
+            Assert.AreEqual(0,sim.Completed);
+            Assert.AreEqual(east+northStreet+northAvenue,sim.Count);
+        }
+
+        [Test]
         public void PlayerReviewBuildsOnRealTerrainAndDrainsHeavyDemand()
         {
             var map=new RegionMap();
             var net=new RoadNetwork(map.NaturalHeight);
             TrafficExample.Build(net,()=>map.Grade(net));
-            Assert.AreEqual(10,net.Edges.Count);
+            Assert.AreEqual(13,net.Edges.Count);
             var sim=new TrafficSimulation(net);
-            Run(sim,60*30);
+            Assert.AreEqual(3,sim.EntranceCount);
+            Run(sim,210*30);
             Assert.Greater(sim.Count,0); Assert.Greater(sim.Completed,0);
             sim.SetDemand(TrafficDemand.Heavy);
             Run(sim,73*30);
@@ -236,7 +368,7 @@ namespace Metropolis.Foundation.Tests
             for(int i=0;i<1200*30 && sim.Count>0;i++) sim.Step();
             Assert.AreEqual(0,sim.Count); Assert.AreEqual(0,sim.Queued);
             Assert.AreEqual(trips,sim.Completed); Assert.AreEqual(0,sim.MeanKph);
-            Assert.AreEqual(983897,net.Funds);
+            Assert.AreEqual(951601,net.Funds);
         }
     }
 }

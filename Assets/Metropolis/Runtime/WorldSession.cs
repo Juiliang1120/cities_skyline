@@ -50,7 +50,7 @@ namespace Metropolis.Foundation
                 region = new RegionMap();
                 bool editable=construction || traffic;
                 land = new Landscape(transform,region,editable);
-                if(editable) roads=new RoadTool(transform,region,land);
+                if(editable) roads=new RoadTool(transform,region,land,traffic);
                 if(traffic)
                 {
                     roads.BuildTrafficExample();
@@ -72,7 +72,7 @@ namespace Metropolis.Foundation
                 MacGestures.Start();
 #endif
                 ui = new AtlasHud(document,orbit,land.Overview,command,Select,roads,roadArt,flow);
-                if(traffic) TrafficView();
+                if(traffic) TrafficView(true);
                 else if (construction)
                 {
                     orbit.Focus(300,-80);
@@ -99,11 +99,19 @@ namespace Metropolis.Foundation
 
         void StepTraffic(long tick) => flow.Step();
 
-        void TrafficView()
+        void TrafficView(bool entrance=false)
         {
             orbit.Reset();
-            orbit.Focus(360,-150);
-            orbit.Zoom(-.69f);
+            if(entrance)
+            {
+                orbit.Focus(RegionMap.Limit-56,-130);
+                orbit.Zoom(-.8f); orbit.Zoom(-.7f);
+            }
+            else
+            {
+                orbit.Focus(360,-150);
+                orbit.Zoom(-.69f);
+            }
             orbit.Drag(new Vector2(-18/.27f,-17/.22f),Screen.height,true);
             orbit.Move(1,true);
         }

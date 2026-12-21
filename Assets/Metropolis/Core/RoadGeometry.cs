@@ -48,6 +48,24 @@ namespace Metropolis.Foundation
             }
         }
 
+        // The terrain continues beyond the playable area. Mark buildable shores on the ground.
+        public void MapBoundary()
+        {
+            const int limit=RegionMap.Limit;
+            for(int side=-1;side<=1;side+=2)
+                for(int d=-limit;d<limit;d+=16)
+                {
+                    Dash(new V(side*limit,d),V.UnitY);
+                    Dash(new V(d,side*limit),V.UnitX);
+                }
+
+            void Dash(V p,V along)
+            {
+                V mid=p+along*8;
+                if(map.Surface(mid.X,mid.Y)>0) Guide(mid-along*4,mid+along*4,0,0xbce4e8,.8f);
+            }
+        }
+
         static V Unit(float angle) => new V(MathF.Cos(angle),MathF.Sin(angle));
         public void Ring(V p,float level,float radius,int color)
         {

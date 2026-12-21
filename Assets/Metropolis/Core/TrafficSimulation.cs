@@ -31,7 +31,8 @@ namespace Metropolis.Foundation
         readonly Car[] cars=new Car[Capacity];
         readonly RoadNetwork roads;
         TrafficRoutes routes;
-        int[][] groups;
+        TrafficRoutes.TripGroup[] groups;
+        int[] nextEntrance;
         int[] itinerary, tails;
         Gate[] gates;
         int sequence, revision=-1, cooldown;
@@ -42,6 +43,7 @@ namespace Metropolis.Foundation
         public int Queued { get; private set; }
         public long Completed { get; private set; }
         public float MeanKph { get; private set; }
+        public int EntranceCount { get; private set; }
         public bool HasRoutes => groups.Length>0;
 
         public TrafficSimulation(RoadNetwork network)
@@ -56,6 +58,9 @@ namespace Metropolis.Foundation
             if(revision==roads.Revision) return;
             routes=new TrafficRoutes(roads);
             groups=routes.TripStops(roads);
+            nextEntrance=new int[groups.Length];
+            EntranceCount=0;
+            foreach(var group in groups) EntranceCount+=group.Entrances.Length;
             itinerary=new int[Capacity*routes.NodeCount];
             tails=new int[routes.Lanes.Length];
             gates=new Gate[routes.NodeCount];
@@ -90,7 +95,8 @@ namespace Metropolis.Foundation
         public bool Dispatch(int from,int to)
         {
             Synchronize();
-            if(Count==Capacity) return false;
+            if(Count==Capacity || (uint)from>=(uint)routes.NodeCount ||
+                !TrafficRoutes.IsEntrance(roads.Nodes[from])) return false;
             int id=0;
             while(cars[id].Arc>=0) id++;
             int start=id*routes.NodeCount;
@@ -134,10 +140,12 @@ namespace Metropolis.Foundation
             if(!HasRoutes || Demand==TrafficDemand.Off || Count==Capacity || cooldown-- > 0) return;
             cooldown=(Demand==TrafficDemand.Light ? 180 : Demand==TrafficDemand.Normal ? 90 : 20)-1;
             var stops=groups[sequence];
+            int n=stops.Entrances.Length;
+            int a=nextEntrance[sequence];
+            nextEntrance[sequence]=(a+1)%n;
             sequence=(sequence+1)%groups.Length;
-            int a=Pick(stops.Length);
-            int b=(a+1+Pick(stops.Length-1))%stops.Length;
-            Dispatch(stops[a],stops[b]);
+            int b=n==1 ? Pick(stops.Destinations.Length) : (a+1+Pick(n-1))%n;
+            Dispatch(stops.Entrances[a],stops.Destinations[b]);
         }
 
         public void Step()

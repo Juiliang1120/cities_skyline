@@ -40,12 +40,14 @@ namespace Metropolis.Foundation
         bool fullDraw;
         readonly Landscape land;
         readonly RegionMap map;
-        public RoadTool(Transform parent,RegionMap region,Landscape terrain)
+        readonly RoadMesh boundary;
+        public RoadTool(Transform parent,RegionMap region,Landscape terrain,bool boundarySnap=false)
         {
             map=region; land=terrain;
             Network=new RoadNetwork(map.NaturalHeight);
             host=parent; renderer=new RoadGeometry(map);
             ghost=new RoadMesh(parent,map,true);
+            if(boundarySnap) boundary=new RoadMesh(parent,map,false);
         }
 
         public void Hide()
@@ -66,6 +68,12 @@ namespace Metropolis.Foundation
         {
             Cancel();
             land.ClearRightsOfWay(Network);
+            if(boundary!=null)
+            {
+                boundary.Shape.Clear();
+                boundary.Shape.MapBoundary();
+                boundary.Upload();
+            }
             Redraw();
         }
 
@@ -144,9 +152,15 @@ namespace Metropolis.Foundation
             }
             var road=Network.Nearest(raw,tolerance,out V nearest,out V tangent);
             bool snapped=Snap && road!=null && !NeedsHandle;
+            bool onRoad=snapped;
             V p=snapped?nearest:Grid?RoadNetwork.Grid(raw):raw;
             if (!snapped && start.HasValue && Angle && !handle.HasValue && !Grid)
                 p=RoadNetwork.Angle(start.Value,p,axis);
+            if(boundary!=null && Snap && !onRoad && !NeedsHandle)
+            {
+                p=RoadNetwork.SnapBoundary(p);
+                snapped=Math.Abs(p.X)==RegionMap.Limit || Math.Abs(p.Y)==RegionMap.Limit;
+            }
             if(!click && Visible && Snapped==snapped && V.DistanceSquared(current,p)<.0025f) return;
             current=p; Snapped=snapped; Visible=true;
             var shape=ghost.Shape;
@@ -166,8 +180,8 @@ namespace Metropolis.Foundation
             {
                 if(click && Error==RoadError.None)
                 {
-                    start=p; axis=snapped?tangent:V.UnitX;
-                    if(snapped) Level=road.Level;
+                    start=p; axis=onRoad?tangent:V.UnitX;
+                    if(onRoad) Level=road.Level;
                     Hide(); return;
                 }
             }
@@ -215,7 +229,7 @@ namespace Metropolis.Foundation
         public void Dispose()
         {
             foreach(var batch in batches.Values) batch.Dispose();
-            batches.Clear(); ghost.Dispose();
+            batches.Clear(); ghost.Dispose(); boundary?.Dispose();
         }
     }
 }

@@ -9,7 +9,7 @@ namespace Metropolis.Foundation
         void LocalizeTraffic()
         {
             Text("busCaption","Traffic","交通");
-            tools["bus"].tooltip=L("Test traffic · editing roads restarts trips","測試車流 · 編輯道路會重啟行程");
+            tools["bus"].tooltip=L("Snap road ends to the map edge · edits restart trips","將路端吸附至地圖邊界 · 編輯道路會重啟行程");
             Tool("flowOff","Off","停發");
             Tool("flowLight","Light","低");
             Tool("flowNormal","Normal","一般");
@@ -54,8 +54,8 @@ namespace Metropolis.Foundation
 
         void RefreshTraffic()
         {
-            if(flow.HasRoutes) Text("flowTitle","Test flow","測試車流");
-            else Text("flowTitle","Build a road","請先鋪路");
+            if(flow.HasRoutes) Text("flowTitle","Entries "+flow.EntranceCount,"入口 "+flow.EntranceCount);
+            else Text("flowTitle","Link to map edge","請連接地圖邊界");
             for(int i=0;i<FlowControls.Length;i++) Active(FlowControls[i],(int)flow.Demand==i);
             labels["carsValue"].text=flow.Count.ToString();
             labels["speedValue"].text=flow.MeanKph.ToString("F1")+" km/h";
