@@ -87,7 +87,7 @@ namespace Metropolis.Foundation
         {
             if(end<=start) return;
             int across=Math.Max(1,(int)Math.Ceiling((right-left)/2));
-            int first=Vertices.Count;
+            int previous=0,segments=0;
             Row(ribbon.At(start));
             for(int i=ribbon.Next(start);i<ribbon.Count && ribbon.Distance(i)<end;i++)
                 Row(ribbon[i]);
@@ -95,14 +95,38 @@ namespace Metropolis.Foundation
 
             void Row(RoadRibbon.Section section)
             {
-                for(int j=0;j<=across;j++)
+                // A sheared row can span several times its nominal width.
+                // Sample it more densely only at the bend so the asphalt
+                // and sidewalk track the same terrain under long miters.
+                int count=across;
+                if(across>1)
                 {
-                    int k=Vertices.Count;
-                    Add(section.Offset(left+(right-left)*j/across),level+lift,rgb,alpha);
-                    if(k-first<=across || j==0) continue;
-                    int prev=k-across-1;
-                    Face(prev-1,prev,k); Face(k,k-1,prev-1);
+                    float length2=V.DistanceSquared(section.Offset(left),section.Offset(right));
+                    while(length2>6.25f*count*count) count*=2;
                 }
+                int row=Vertices.Count;
+                for(int j=0;j<=count;j++)
+                    Add(section.Offset(left+(right-left)*j/count),level+lift,rgb,alpha);
+                // Advance whichever row has the next transverse sample.
+                if(segments!=0)
+                {
+                    int p=0,q=0;
+                    while(p<segments || q<count)
+                    {
+                        if((p+1)*count<(q+1)*segments)
+                        {
+                            Face(previous+p,previous+p+1,row+q);
+                            p++;
+                        }
+                        else
+                        {
+                            Face(row+q+1,row+q,previous+p);
+                            q++;
+                        }
+                    }
+                }
+                previous=row;
+                segments=count;
             }
         }
 
@@ -145,8 +169,8 @@ namespace Metropolis.Foundation
             var spec=RoadSpec.Get(kind);
             float w=spec.Width*.5f;
             bool median=kind==RoadKind.Boulevard;
-            float a=closed ? 0 : Setback(from,firstLegLength);
-            float b=ribbon.Length-(closed ? 0 : Setback(to,lastLegLength));
+            float a=closed ? 0 : firstTrim;
+            float b=ribbon.Length-(closed ? 0 : lastTrim);
             Strip(a,b,-w,w,Asphalt,0);
             if(level>0 && !closed)
             {
@@ -256,69 +280,35 @@ namespace Metropolis.Foundation
             Face(k,k+1,k+2); Face(k,k+2,k+3);
         }
 
-        float firstLegLength,lastLegLength;
-        static float Setback(RoadNode node,float length) =>
-            node.Degree<2 ? 0 : Math.Min(node.Radius+4,length*.45f);
-
-        readonly struct Arm
-        {
-            public readonly V End, Direction;
-            public readonly float Angle, Half;
-            public Arm(RoadEdge edge,RoadNode node)
-            {
-                bool forward=edge.From==node;
-                float trim=Setback(node,edge.Length);
-                // Match the interpolated strip section, including on curves.
-                int steps=Math.Max(4,(int)Math.Ceiling(edge.Length/2));
-                float sample=trim*steps/edge.Length;
-                int row=(int)sample;
-                float origin=forward?edge.Start:edge.End, step=(forward?1:-1)*edge.Length/steps;
-                float d0=origin+step*row,d1=origin+step*(row+1);
-                End=V.Lerp(edge.Path.At(d0),edge.Path.At(d1),sample-row);
-                Direction=V.Lerp(edge.Path.Tangent(d0),edge.Path.Tangent(d1),sample-row)*(forward?1:-1);
-                Angle=MathF.Atan2(Direction.Y,Direction.X);
-                Half=edge.Path.Spec.Width*.5f;
-            }
-            public V Side(float side) => End+Normal(Direction)*(side*Half);
-        }
-
-        static V Corner(Arm a,Arm b,float side,float t)
-        {
-            V first=a.Side(side),last=b.Side(-side);
-            // Keep both handles tangent to their road. Limit reach on the
-            // short side of a junction so the curb cannot turn back on itself.
-            V span=last-first;
-            float reach=span.Length()*.4f;
-            V c1=first-a.Direction*Math.Clamp(-V.Dot(span,a.Direction)*.6f,0,reach);
-            V c2=last-b.Direction*Math.Clamp(V.Dot(span,b.Direction)*.6f,0,reach);
-            float u=1-t;
-            return first*(u*u*u)+c1*(3*u*u*t)+c2*(3*u*t*t)+last*(t*t*t);
-        }
+        float firstTrim,lastTrim;
 
         // Sort outgoing arms around the node. Bridge adjacent curbs only,
         // leaving the mouth of every road clear for the zebra crossing.
-        readonly List<Arm> arms=new List<Arm>();
+        readonly List<RoadMouth> arms=new List<RoadMouth>();
         void Junction(RoadNode node,List<int> indices,IReadOnlyList<RoadEdge> edges)
         {
             arms.Clear();
-            foreach(int index in indices) arms.Add(new Arm(edges[index],node));
+            foreach(int index in indices) arms.Add(new RoadMouth(edges[index].Outgoing(node),node.Point,edges[index].Trim(node)));
             arms.Sort((a,b)=>a.Angle.CompareTo(b.Angle));
+            float radius=node.Radius+4;
+            foreach(var arm in arms) radius=Math.Max(radius,V.Distance(arm.End,node.Point));
+            int rings=(int)Math.Ceiling((radius+2)/2);
             for(int i=0;i<arms.Count;i++)
             {
-                Arm a=arms[i],b=arms[(i+1)%arms.Count];
+                RoadMouth a=arms[i],b=arms[(i+1)%arms.Count];
                 // Fill the mouth up to the trimmed asphalt, not beyond the
                 // rounded curb (especially noticeable when changing width).
                 int across=(int)Math.Ceiling(a.Half);
                 for(int j=0;j<across;j++)
-                    Fill(node,a.Side(2f*j/across-1),a.Side(2f*(j+1)/across-1));
+                    Fill(node,rings,a.Side(2f*j/across-1),a.Side(2f*(j+1)/across-1));
                 V outer=a.Side(1),inner=a.Side(.74f),edge=a.Side(.74f*.91f);
-                int steps=Math.Max(6,(int)Math.Ceiling(V.Distance(outer,b.Side(-1))/1.5f));
+                int steps=a.Steps(b,node.Point);
                 for(int k=1;k<=steps;k++)
                 {
                     float t=k/(float)steps;
-                    V next=Corner(a,b,1,t),curb=Corner(a,b,.74f,t),paint=Corner(a,b,.74f*.91f,t);
-                    Fill(node,outer,next);
-                    Quad(outer,next,curb,inner,node.Level+.11f,0xc9c8bb);
+                    V next=a.Corner(b,node.Point,1,t),curb=a.Corner(b,node.Point,.74f,t),paint=a.Corner(b,node.Point,.74f*.91f,t);
+                    Fill(node,rings,outer,next);
+                    Quad(outer,inner,curb,next,node.Level+.11f,0xc9c8bb);
                     V n=Stroke(inner-edge),m=Stroke(curb-paint);
                     Quad(edge-n,edge+n,paint+m,paint-m,node.Level+.1f,Stripe);
                     if(node.Level>0) Wall(outer,next,node.Level);
@@ -329,9 +319,8 @@ namespace Metropolis.Foundation
 
         static V Stroke(V delta) => delta*(.115f/Math.Max(.001f,delta.Length()));
 
-        void Fill(RoadNode node,V a,V b)
+        void Fill(RoadNode node,int rings,V a,V b)
         {
-            int rings=(int)Math.Ceiling((node.Radius+6)/2);
             int row=Vertices.Count;
             Add(node.Point,node.Level,Asphalt);
             for(int j=1;j<=rings;j++)
@@ -389,7 +378,7 @@ namespace Metropolis.Foundation
                 if(target!=null)
                 {
                     target.level=path.Level;
-                    target.firstLegLength=edges[index].Length;
+                    target.firstTrim=edges[index].Trim(start);
                     target.ribbon.Clear();
                 }
                 var node=start;
@@ -400,7 +389,7 @@ namespace Metropolis.Foundation
                     var next=forward ? edge.To : edge.From;
                     if(target!=null)
                     {
-                        target.lastLegLength=edge.Length;
+                        target.lastTrim=edge.Trim(next);
                         target.ribbon.Append(edge.Path,forward ? edge.Start : edge.End,forward ? edge.End : edge.Start,
                             node.Degree==1,next.Degree==1);
                     }

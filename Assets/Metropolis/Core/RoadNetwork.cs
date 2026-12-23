@@ -5,7 +5,7 @@ using V = System.Numerics.Vector2;
 namespace Metropolis.Foundation
 {
     public enum RoadKind { Alley, Street, Avenue, Boulevard }
-    public enum RoadError { None, Short, Bounds, Water, Grade, Bend, Conflict, Level, Funds, SameKind }
+    public enum RoadError { None, Short, Bounds, Water, Grade, Bend, Conflict, Level, Funds, SameKind, Junction }
     public readonly struct RoadSpec
     {
         public readonly int Width, Lanes, Speed, PerMetre;
@@ -110,8 +110,19 @@ namespace Metropolis.Foundation
         public readonly RoadNode From, To;
         public readonly RoadPath Path;
         public readonly float Start, End;
+        readonly float startTrim,endTrim;
+        internal float Trim(RoadNode node) => node==From ? startTrim : endTrim;
+        internal RoadEdge WithTrim(RoadNode node,float trim) =>
+            new RoadEdge(this,node==From ? trim : startTrim,node==To ? trim : endTrim);
+        RoadEdge(RoadEdge edge,float startTrim,float endTrim)
+        {
+            From=edge.From; To=edge.To; Path=edge.Path; Start=edge.Start; End=edge.End;
+            this.startTrim=startTrim; this.endTrim=endTrim;
+        }
         public float Length => End-Start;
         public RoadPath Segment => Path.Slice(Start,End,Path.Kind);
+        internal RoadLeg Outgoing(RoadNode node) => From==node ?
+            new RoadLeg(Path,Start,End) : new RoadLeg(Path,End,Start);
         public int Price => (int)Math.Ceiling(Length*Path.Spec.PerMetre);
         public float Monthly => Length*Path.Spec.PerMetre*.1f;
         public int UpgradeCost(RoadKind kind) =>
@@ -120,6 +131,7 @@ namespace Metropolis.Foundation
         internal RoadEdge(RoadNode from, RoadNode to, RoadPath path, float start, float end)
         {
             From=from; To=to; Path=path; Start=start; End=end;
+            startTrim=endTrim=0;
             from.Degree++; to.Degree++;
             from.Radius=Math.Max(from.Radius,path.Spec.Width*.5f);
             to.Radius=Math.Max(to.Radius,path.Spec.Width*.5f);
@@ -229,9 +241,9 @@ namespace Metropolis.Foundation
 
         static float Cross(V a,V b) => a.X*b.Y-a.Y*b.X;
         static bool Outside(V p) => !(Math.Abs(p.X)<=RegionMap.Limit && Math.Abs(p.Y)<=RegionMap.Limit);
-        public RoadError Check(RoadPath path) => Validate(path,null,path.Cost);
+        public RoadError Check(RoadPath path) => Validate(path,default,path.Cost);
 
-        RoadError Validate(RoadPath path,RoadPath replacing,int cost)
+        RoadError Validate(RoadPath path,RoadEdge replacing,int cost)
         {
             float half=path.Spec.Width*.5f;
             if (path.Length<Math.Max(8,half*1.5f)) return RoadError.Short;
@@ -257,9 +269,10 @@ namespace Metropolis.Foundation
                 previous=y;
             }
             cuts.Clear();
+            contacts.Clear();
             foreach (var other in paths)
             {
-                if(other==replacing) continue;
+                if(other==replacing.Path) continue;
                 RoadError error=Intersect(path,other,cuts,true);
                 if (error!=RoadError.None) return error;
             }
@@ -280,11 +293,87 @@ namespace Metropolis.Foundation
                 float gap=cuts[i]-cuts[i-1];
                 if (gap>.05f && gap<Math.Max(5,half)) return RoadError.Conflict;
             }
+            if(!JunctionsFit(path,replacing)) return RoadError.Junction;
             return cost>Funds ? RoadError.Funds : RoadError.None;
         }
 
+        // Retain the other station too: a new intersection can shorten an
+        // existing approach, including at the far end of a split edge.
+        readonly List<(RoadPath path,float distance)> contacts=new List<(RoadPath,float)>();
+        readonly HashSet<RoadNode> neighbours=new HashSet<RoadNode>();
+        bool JunctionsFit(RoadPath path,RoadEdge replacing)
+        {
+            neighbours.Clear();
+            cuts.Add(0);
+            cuts.Add(path.Length);
+            cuts.Sort();
+            float previous=0;
+            for(int i=0;i<cuts.Count;i++)
+            {
+                float d=cuts[i];
+                while(i+1<cuts.Count && cuts[i+1]-d<=.05f) i++;
+                float next=i+1<cuts.Count ? cuts[i+1] : path.Length;
+                V point=path.At(d);
+                RoadNode node=FindNode(point,path.Level);
+                junction.Clear();
+                if(d-previous>.05f) junction.Add(new RoadLeg(path,d,previous));
+                if(next-d>.05f) junction.Add(new RoadLeg(path,d,next));
+                if(node!=null) AddExisting(node);
+                else if(contacts.Count>0)
+                {
+                    foreach(var contact in contacts)
+                    {
+                        var other=contact.path;
+                        float at=contact.distance;
+                        if(V.DistanceSquared(other.At(at),point)>.0025f) continue;
+                        foreach(var edge in edges)
+                        {
+                            if(edge.Path!=other || at<=edge.Start || at>=edge.End) continue;
+                            junction.Add(Clip(new RoadLeg(other,at,edge.Start)));
+                            junction.Add(Clip(new RoadLeg(other,at,edge.End)));
+                            neighbours.Add(edge.From);
+                            neighbours.Add(edge.To);
+                            break;
+                        }
+                        break;
+                    }
+                }
+                if(!junction.Fit(node?.Point??point)) return false;
+                previous=d;
+            }
+            foreach(var node in neighbours)
+            {
+                if(node.Degree<2) continue;
+                junction.Clear();
+                AddExisting(node);
+                if(!junction.Fit(node.Point)) return false;
+            }
+            return true;
+
+            void AddExisting(RoadNode node)
+            {
+                foreach(int index in incident[node])
+                {
+                    var edge=edges[index];
+                    if(edge.Path==replacing.Path && edge.Start==replacing.Start) continue;
+                    junction.Add(Clip(edge.Outgoing(node)));
+                }
+            }
+
+            RoadLeg Clip(RoadLeg leg)
+            {
+                foreach(var contact in contacts)
+                {
+                    float d=contact.distance;
+                    if(contact.path==leg.Path && Math.Abs(d-leg.Start)>.05f &&
+                        (d-leg.Start)*(d-leg.End)<0) leg=new RoadLeg(leg.Path,leg.Start,d);
+                }
+                return leg;
+            }
+        }
+
         // Return distances along A. Collinear links may meet, but never share a span.
-        static RoadError Intersect(RoadPath a,RoadPath b,List<float> output,bool validate)
+        RoadError Intersect(RoadPath a,RoadPath b,List<float> output,bool validate)
         {
             float clearance=(a.Spec.Width+b.Spec.Width)*.5f;
             V gap=V.Max(a.Min-b.Max,b.Min-a.Max);
@@ -324,6 +413,7 @@ namespace Metropolis.Foundation
                                 return RoadError.Conflict;
                         }
                         else if (Math.Abs(cos)>.85f) return RoadError.Conflict;
+                        contacts.Add((b,y));
                     }
                     output.Add(x);
                 }
@@ -408,7 +498,7 @@ namespace Metropolis.Foundation
             if(kind==edge.Path.Kind) return RoadError.SameKind;
             var segment=edge.Path.Slice(edge.Start,edge.End,kind);
             int cost=edge.UpgradeCost(kind);
-            RoadError error=Validate(segment,edge.Path,cost);
+            RoadError error=Validate(segment,edge,cost);
             if(commit && error==RoadError.None) Replace(edge,segment,cost);
             return error;
         }
@@ -498,7 +588,7 @@ namespace Metropolis.Foundation
             }
         }
 
-        RoadNode Node(V point,int level)
+        RoadNode FindNode(V point,int level)
         {
             int x=(int)MathF.Floor(point.X),y=(int)MathF.Floor(point.Y);
             for(int i=x-1;i<=x+1;i++)
@@ -506,6 +596,14 @@ namespace Metropolis.Foundation
                 if(nodeIndex.TryGetValue((i,j),out var nearby))
                     foreach(var n in nearby)
                         if(n.Level==level && V.DistanceSquared(n.Point,point)<.0025f) return n;
+            return null;
+        }
+
+        RoadNode Node(V point,int level)
+        {
+            var existing=FindNode(point,level);
+            if(existing!=null) return existing;
+            int x=(int)MathF.Floor(point.X),y=(int)MathF.Floor(point.Y);
             if(!nodeIndex.TryGetValue((x,y),out var list))
             {
                 if(nodeIndex.Count==buckets.Count) buckets.Add(new List<RoadNode>());
@@ -520,6 +618,7 @@ namespace Metropolis.Foundation
             return result;
         }
 
+        readonly RoadJunction junction=new RoadJunction();
         void Rebuild()
         {
             nodes.Clear(); edges.Clear(); incident.Clear(); nodeIndex.Clear(); RecutCount=RaisedLevels=0;
@@ -546,6 +645,15 @@ namespace Metropolis.Foundation
                     edges.Add(new RoadEdge(from,to,path,start,end));
                     start=end; from=to;
                 }
+            }
+            foreach(var node in nodes)
+            {
+                if(node.Degree<2) continue;
+                junction.Clear();
+                foreach(int i in incident[node]) junction.Add(edges[i].Outgoing(node));
+                junction.Fit(node.Point);
+                int leg=0;
+                foreach(int i in incident[node]) edges[i]=edges[i].WithTrim(node,junction[leg++]);
             }
             Revision++;
         }

@@ -248,6 +248,111 @@ namespace Metropolis.Foundation.Tests
             }
         }
 
+        [TestCaseSource(nameof(Kinds))]
+        public void AcuteReturnKeepsOuterCurbWithinOneHalfWidth(RoadKind kind)
+        {
+            var terrain=new RegionMap();
+            var mesh=new RoadGeometry(terrain);
+            float w=RoadSpec.Get(kind).Width*.5f;
+            foreach(int sign in new[]{-1,1})
+            foreach(bool curved in new[]{false,true})
+            {
+                var g=Flat();
+                Add(g,kind,new V(-150,0),V.Zero);
+                V direction=V.Normalize(new V(-100,sign*70));
+                V end=direction*130-new V(direction.Y*sign,-direction.X*sign)*(curved?40:0);
+                Add(g,kind,end,V.Zero,curved ? direction*60 : (V?)null);
+                mesh.Render(g,false);
+                AssertPavementFaces(mesh);
+                Assert.IsEmpty(Crosswalks(mesh,terrain));
+                Assert.IsTrue(mesh.Vertices.Where(v=>v.Rgb==0xc9c8bb).All(v=>v.Point.X<=w+.001f));
+                Assert.AreEqual(2,g.Edges.Count);
+                Assert.AreEqual(V.Zero,g.Paths[1].At(g.Paths[1].Length));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ObliqueBranchMovesOnlyConflictingCrossings(bool reversed)
+        {
+            var g=Flat();
+            Add(g,RoadKind.Boulevard,new V(-120,0),new V(120,0));
+            Add(g,RoadKind.Avenue,new V(0,-120),V.Zero);
+            V branch=new V(-100,66);
+            Add(g,RoadKind.Avenue,reversed?branch:V.Zero,reversed?V.Zero:branch);
+            var map=new RegionMap();
+            var mesh=new RoadGeometry(map);
+            mesh.Render(g,false);
+            AssertPavementFaces(mesh);
+            var paint=Crosswalks(mesh,map);
+            Assert.IsTrue(paint.Any(p=>p.X< -45 && Math.Abs(p.Y)<1));
+            Assert.IsTrue(paint.Any(p=>p.Y>24));
+            Assert.IsTrue(paint.Any(p=>p.X>20 && p.X<24 && Math.Abs(p.Y)<1));
+            Assert.IsTrue(paint.Any(p=>p.Y< -20 && p.Y> -24));
+            var prior=mesh.Vertices.ToArray();
+            var budget=g.Funds;
+            // A second split must also leave the previous intersection enough room.
+            Assert.AreEqual(RoadError.Junction,g.Build(Line(-75,-110,-75,0)));
+            Assert.AreEqual(budget,g.Funds);
+            Assert.IsTrue(g.Remove(g.Edges.Last()));
+            Assert.IsTrue(g.Undo());
+            mesh.Render(g,false);
+            Assert.IsTrue(prior.SequenceEqual(mesh.Vertices));
+            Assert.AreEqual(budget,g.Funds);
+        }
+
+        [Test]
+        public void WaitingCarStopsBeforeRelocatedCrosswalk()
+        {
+            var g=Flat();
+            V origin=new V(-RegionMap.Limit+120,-RegionMap.Limit+120);
+            Add(g,RoadKind.Boulevard,origin-new V(120,0),origin+new V(120,0));
+            Add(g,RoadKind.Avenue,origin-new V(0,120),origin);
+            Add(g,RoadKind.Avenue,origin,origin+new V(-100,66));
+            var map=new RegionMap();
+            var mesh=new RoadGeometry(map);
+            mesh.Render(g,false);
+            float crossing=Crosswalks(mesh,map).Where(p=>Math.Abs(p.Y-origin.Y)<10).Min(p=>p.X);
+            Assert.Less(crossing,origin.X-45);
+            var flow=new TrafficSimulation(g);
+            flow.SetDemand(TrafficDemand.Off);
+            // South occupies the junction first. The west vehicle is then
+            // the first in its own lane, with no leader setting its headway.
+            Assert.IsTrue(flow.Dispatch(3,2));
+            for(int i=0;i<120;i++) flow.Step();
+            Assert.IsTrue(flow.Dispatch(0,2));
+            bool waited=false;
+            for(int i=0;i<1800 && flow.Count>0;i++)
+            {
+                flow.Step();
+                if(flow.Queued==0 || !flow.TryPose(1,1,out var car) || car.Speed>.05f) continue;
+                waited=true;
+                Assert.AreEqual(3,crossing-car.Position.X,.1f);
+            }
+            Assert.IsTrue(waited);
+            Assert.AreEqual(2,flow.Completed);
+        }
+
+        [Test]
+        public void ImpossibleStubFailsBeforeChargingOrLosingRedo()
+        {
+            var g=Flat();
+            Add(g,RoadKind.Boulevard,new V(-120,0),new V(120,0));
+            Add(g,RoadKind.Avenue,new V(0,-120),V.Zero);
+            Add(g,RoadKind.Avenue,V.Zero,new V(-100,66));
+            Assert.IsTrue(g.Undo());
+            int revision=g.Revision,budget=g.Funds;
+            var stub=new RoadPath();
+            stub.Trace(V.Zero,null,new V(-17,11.22f),RoadKind.Avenue,0);
+            Assert.AreEqual(RoadError.Junction,g.Check(stub));
+            Assert.AreEqual(RoadError.Junction,g.Build(stub));
+            Assert.AreEqual(revision,g.Revision);
+            Assert.AreEqual(budget,g.Funds);
+            Assert.AreEqual(3,g.Edges.Count);
+            Assert.IsTrue(g.Redo());
+            Assert.AreEqual(4,g.Edges.Count);
+        }
+
         static void AssertPavementFaces(RoadGeometry mesh)
         {
             for(int j=0;j<mesh.Indices.Count;j+=3)

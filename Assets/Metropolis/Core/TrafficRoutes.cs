@@ -19,13 +19,17 @@ namespace Metropolis.Foundation
             {
                 Edge=edge; reversed=reverse; From=from; To=to; Next=next;
                 Speed=edge.Path.Spec.Speed/3.6f;
-                Entry=seamless[from]?0:Trim(reverse?edge.To:edge.From,edge.Length);
-                Exit=seamless[to]?edge.Length:edge.Length-Trim(reverse?edge.From:edge.To,edge.Length);
+                Entry=seamless[from]?0:Trim(edge,reverse?edge.To:edge.From);
+                Exit=seamless[to]?edge.Length:edge.Length-Trim(edge,reverse?edge.From:edge.To);
             }
 
             // Setback + crossing + half the body + clearance before the stop.
-            static float Trim(RoadNode node,float length) =>
-                Math.Min(length*.42f,node.Degree==1 ? 2.3f : node.Radius+(node.Degree>=3?10:4));
+            static float Trim(RoadEdge edge,RoadNode node)
+            {
+                if(node.Degree<3) return Math.Min(edge.Length*.42f,node.Degree==1 ? 2.3f : node.Radius+4);
+                float available=edge.Length-edge.Trim(edge.From)-edge.Trim(edge.To);
+                return edge.Trim(node)+Math.Min(6,available*.42f);
+            }
 
             public V Sample(float distance,out V forward)
             {

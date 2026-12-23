@@ -221,6 +221,7 @@ namespace Metropolis.Foundation
 
         string Reason(RoadError error) => error switch {
             RoadError.None=>string.Empty, RoadError.Water=>L("Cannot build on water","無法建於水上"),
+            RoadError.Junction=>L("Extend road or widen angle","請延長道路或加大夾角"),
             RoadError.SameKind=>L("Already this type","已是此路型"),
             RoadError.Short=>L("Too short","路段太短"), RoadError.Bounds=>L("Outside map","超出地圖"),
             RoadError.Grade=>L("Too steep","坡度過陡"), RoadError.Bend=>L("Curve too sharp","彎道過急"),

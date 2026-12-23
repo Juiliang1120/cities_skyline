@@ -11,10 +11,13 @@ namespace Metropolis.Foundation
         internal readonly struct Section
         {
             public readonly V Centre, Across;
-            public Section(V centre,V across) { Centre=centre; Across=across; }
-            public V Offset(float side) => Centre+Across*side;
+            readonly V negative;
+            public Section(V centre,V across) : this(centre,across,across) { }
+            public Section(V centre,V positive,V negative)
+            { Centre=centre; Across=positive; this.negative=negative; }
+            public V Offset(float side) => Centre+(side<0 ? negative : Across)*side;
             public static Section Lerp(Section a,Section b,float t) =>
-                new Section(V.Lerp(a.Centre,b.Centre,t),V.Lerp(a.Across,b.Across,t));
+                new Section(V.Lerp(a.Centre,b.Centre,t),V.Lerp(a.Across,b.Across,t),V.Lerp(a.negative,b.negative,t));
         }
 
         readonly List<float> distances=new List<float>();
@@ -82,7 +85,7 @@ namespace Metropolis.Foundation
             float tan=MathF.Sqrt(Math.Max(0,1-cos*cos))/cos;
             float offset=halfWidth*tan;
             float available=Math.Min(distances[left]-distances[begin],distances[end]-distances[right]);
-            float reach=Math.Min(Math.Max(halfWidth*1.5f,offset*1.2f),available);
+            float reach=Math.Min(Math.Max(halfWidth*1.5f,offset*1.5f),available);
             float width=1;
             if(offset>=.99f*reach)
             {
@@ -92,16 +95,36 @@ namespace Metropolis.Foundation
                 width=.95f*reach/offset;
             }
             V across=bisector*(width/cos);
-            sections[left]=sections[right]=new Section((a.Centre+b.Centre)*.5f,across);
-            Blend(left,begin,-1,a.Across,across,reach,width);
-            Blend(right,end,1,b.Across,across,reach,width);
+            // Beyond a right angle the outside miter grows without bound.
+            // Sweep only the outer half around the node. The inner half still
+            // meets the opposite curb and lane centres stay on the original path.
+            int outside=V.Dot(a.Across,b.Across)>=-.001f ? 0 :
+                (a.Across.X*b.Across.Y>a.Across.Y*b.Across.X ? -1 : 1);
+            V centre=(a.Centre+b.Centre)*.5f;
+            if(outside!=0 && width==1)
+            {
+                float side=-outside*halfWidth;
+                V p=At(distances[left]-reach).Offset(side)-centre;
+                V q=At(distances[right]+reach).Offset(side)-centre;
+                V axis=V.Normalize(p)+V.Normalize(q);
+                if(axis.LengthSquared()>.001f) across=V.Normalize(axis)*(Math.Sign(side)/cos);
+            }
+            sections[left]=sections[right]=Profile(centre,across,bisector,outside);
+            Blend(left,begin,-1,a.Across,across,reach,width,outside,halfWidth);
+            Blend(right,end,1,b.Across,across,reach,width,outside,halfWidth);
         }
 
-        void Blend(int index,int stop,int step,V normal,V across,float reach,float width)
+        static Section Profile(V p,V inner,V outer,int outside) =>
+            new Section(p,outside>0 ? outer : inner,outside<0 ? outer : inner);
+
+        void Blend(int index,int stop,int step,V normal,V across,float reach,float width,int outside,float halfWidth)
         {
             V shear=across-normal*width;
             // A very long opposite leg must recover its full width locally.
             float available=Math.Min(Math.Abs(distances[stop]-distances[index]),reach*2+2);
+            V joint=sections[index].Centre;
+            float side=-outside*halfWidth;
+            var finish=outside==0 ? default : At(distances[index]+step*reach);
             for(int i=index+step;i!=stop;i+=step)
             {
                 float d=Math.Abs(distances[index]-distances[i]);
@@ -109,7 +132,21 @@ namespace Metropolis.Foundation
                 var row=sections[i];
                 float unwind=Math.Max(0,1-d/reach);
                 float taper=width==1 ? 0 : (width-1)*Math.Min(1,(available-d)/(available-reach));
-                sections[i]=new Section(row.Centre,row.Across+shear*unwind+normal*taper);
+                V inner=row.Across+shear*unwind+normal*taper;
+                V outer=row.Across;
+                if(outside!=0)
+                {
+                    // Interpolate the curb in world space. Adding the shear
+                    // to a rotating normal can reverse a row on a curved leg.
+                    if(width==1 && d<reach)
+                        inner=(V.Lerp(joint+across*side,finish.Offset(side),d/reach)-row.Centre)/side;
+                    if(d<halfWidth)
+                    {
+                        float t=1-d/halfWidth;
+                        outer=V.Normalize(V.Lerp(outer,(sections[index].Offset(outside)-joint)*outside,t))+(row.Centre-joint)*(t/side);
+                    }
+                }
+                sections[i]=Profile(row.Centre,inner,outer,outside);
             }
         }
 
