@@ -159,6 +159,9 @@ namespace Metropolis.Foundation
             ui.Buttons(clock,lines);
         }
 
+        // RenderMesh submissions expire each frame, even while review captures freeze simulation.
+        void LateUpdate() => vehicles?.Submit();
+
         void Update()
         {
             if (reviewing) { ui.Resize(); return; }

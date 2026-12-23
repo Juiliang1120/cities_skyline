@@ -12,14 +12,15 @@ namespace Metropolis.Foundation
             public readonly RoadEdge Edge;
             public readonly int From, To, Next;
             public readonly float Speed, Entry, Exit;
+            public bool Continuous => Exit==Edge.Length;
             readonly bool reversed;
 
-            public Lane(RoadEdge edge, bool reverse, int from, int to, int next)
+            public Lane(RoadEdge edge, bool reverse, int from, int to, int next, bool[] seamless)
             {
                 Edge=edge; reversed=reverse; From=from; To=to; Next=next;
                 Speed=edge.Path.Spec.Speed/3.6f;
-                Entry=Trim(reverse?edge.To:edge.From,edge.Length);
-                Exit=edge.Length-Trim(reverse?edge.From:edge.To,edge.Length);
+                Entry=seamless[from]?0:Trim(reverse?edge.To:edge.From,edge.Length);
+                Exit=seamless[to]?edge.Length:edge.Length-Trim(reverse?edge.From:edge.To,edge.Length);
             }
 
             // Setback + crossing + half the body + clearance before the stop.
@@ -52,13 +53,25 @@ namespace Metropolis.Foundation
             time=new float[n];
             var ids=new Dictionary<RoadNode,int>(n);
             for(int i=0;i<n;i++) { ids.Add(network.Nodes[i],i); first[i]=-1; }
+            var seamless=new bool[n];
+            for(int i=0;i<n;i++)
+            {
+                var node=network.Nodes[i];
+                if(node.Degree!=2) continue;
+                var links=network.Incident(node);
+                var a=network.Edges[links[0]];
+                var b=network.Edges[links[1]];
+                // Two nearly collinear pieces share a lane, even when drawn backwards.
+                V Outward(RoadEdge edge) => edge.From==node ? edge.Path.Tangent(edge.Start) : -edge.Path.Tangent(edge.End);
+                seamless[i]=a.Path.Kind==b.Path.Kind && V.Dot(Outward(a),Outward(b))<-.9999f;
+            }
             Lanes=new Lane[network.Edges.Count*2];
             for(int i=0;i<Lanes.Length;i++)
             {
                 var edge=network.Edges[i/2];
                 bool reverse=(i&1)!=0;
                 int from=ids[reverse?edge.To:edge.From], to=ids[reverse?edge.From:edge.To];
-                Lanes[i]=new Lane(edge,reverse,from,to,first[from]);
+                Lanes[i]=new Lane(edge,reverse,from,to,first[from],seamless);
                 first[from]=i;
             }
         }

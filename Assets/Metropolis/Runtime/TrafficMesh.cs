@@ -4,10 +4,12 @@ using V=System.Numerics.Vector2;
 
 namespace Metropolis.Foundation
 {
-    // One dynamic mesh, one material, no per-vehicle Unity objects.
+    // Batched distant models and contact shadows, instanced Blender close-ups.
     internal sealed class TrafficMesh : IDisposable
     {
         readonly RegionMap map;
+        readonly BlenderFleet fleet=new BlenderFleet();
+        readonly bool[] near=new bool[TrafficSimulation.Capacity];
         readonly RoadMesh batch;
         readonly RoadGeometry shape;
         readonly bool[] detailed=new bool[TrafficSimulation.Capacity];
@@ -21,6 +23,7 @@ namespace Metropolis.Foundation
 
         public void Draw(TrafficSimulation simulation,float alpha,Vector3 eye)
         {
+            fleet.Clear();
             if(simulation.Count==0 && shape.Vertices.Count==0) return;
             shape.Clear();
             V camera=new V(eye.x,eye.z);
@@ -33,12 +36,18 @@ namespace Metropolis.Foundation
                 // Hysteresis avoids flicker while panning around the detail threshold.
                 float dy=eye.y-ground-pose.Level;
                 float range=detailed[i]?170:145;
-                detailed[i]=V.DistanceSquared(p,camera)+dy*dy<range*range;
-                VehicleModels.Append(shape,i,detailed[i],pose,ground,slope);
+                float distance=V.DistanceSquared(p,camera)+dy*dy;
+                detailed[i]=distance<range*range;
+                float close=near[i]?105:90;
+                near[i]=distance<close*close;
+                if(near[i]) fleet.Add(i,pose,ground,slope);
+                VehicleModels.Append(shape,i,detailed[i],pose,ground,slope,near[i]);
             }
             batch.Upload();
         }
 
-        public void Dispose() => batch.Dispose();
+        public void Submit() => fleet.Submit();
+
+        public void Dispose() { fleet.Dispose(); batch.Dispose(); }
     }
 }

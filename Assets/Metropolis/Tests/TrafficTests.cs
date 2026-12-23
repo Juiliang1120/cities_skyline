@@ -184,6 +184,66 @@ namespace Metropolis.Foundation.Tests
             Assert.AreEqual(launched,sim.Completed);
         }
 
+        [TestCase(RoadKind.Alley)]
+        [TestCase(RoadKind.Street)]
+        [TestCase(RoadKind.Avenue)]
+        [TestCase(RoadKind.Boulevard)]
+        public void ReversedConstructionSeamDoesNotChangeFreeFlow(RoadKind kind)
+        {
+            var whole=Flat(); var split=Flat();
+            V start=new V(Limit,0),end=start-new V(240,0),mid=start-new V(100,0);
+            Add(whole,start,end,kind);
+            Add(split,start,mid,kind);
+            V next=mid-new V(kind==RoadKind.Boulevard?40:25,0);
+            Add(split,next,mid,kind);
+            Add(split,end,next,kind);
+            var a=Manual(whole); var b=Manual(split);
+            Assert.IsTrue(a.Dispatch(0,1)); Assert.IsTrue(b.Dispatch(0,3));
+            for(int i=0;i<1800;i++)
+            {
+                a.Step(); b.Step();
+                Assert.AreEqual(a.Count,b.Count);
+                if(!a.TryPose(0,1,out var p)) break;
+                Assert.IsTrue(b.TryPose(0,1,out var q));
+                Assert.Less(V.Distance(p.Position,q.Position),.01f);
+                Assert.AreEqual(p.Speed,q.Speed,.01f);
+            }
+            Assert.AreEqual(1,b.Completed);
+            Assert.AreEqual(3,split.Edges.Count);
+        }
+
+        [Test]
+        public void NorthAvenueQueueClosesAcrossTheThirtyMetreSeam()
+        {
+            var net=Flat();
+            TrafficExample.Build(net);
+            var sim=new TrafficSimulation(net);
+            sim.SetDemand(TrafficDemand.Heavy);
+            int compactTicks=0;
+            for(int tick=0;tick<15000;tick++)
+            {
+                sim.Step();
+                float before=float.MaxValue,after=float.MinValue;
+                bool upstreamStopped=false,downstreamStopped=false;
+                for(int id=0;id<TrafficSimulation.Capacity;id++)
+                {
+                    if(!sim.TryPose(id,1,out var car) || car.Forward.Y>-.999f ||
+                       System.Math.Abs(car.Position.X-437.8f)>.01f) continue;
+                    float z=car.Position.Y;
+                    if(z>=30 && z<before) { before=z; upstreamStopped=car.Speed<.05f; }
+                    if(z<30 && z>after) { after=z; downstreamStopped=car.Speed<.05f; }
+                }
+                if(before==float.MaxValue || after==float.MinValue) continue;
+                Assert.GreaterOrEqual(before-after,TrafficSimulation.Spacing-.002f);
+                if(upstreamStopped && downstreamStopped)
+                {
+                    Assert.AreEqual(TrafficSimulation.Spacing,before-after,.01f);
+                    compactTicks++;
+                }
+            }
+            Assert.Greater(compactTicks,30);
+        }
+
         [Test]
         public void CrossingHoldsOneApproachThenReleasesBoth()
         {
@@ -415,6 +475,15 @@ namespace Metropolis.Foundation.Tests
             sim.SetDemand(TrafficDemand.Heavy);
             Run(sim,73*30);
             Assert.Greater(sim.Queued,0);
+            Run(sim,47*30);
+            bool upstream=false,downstream=false;
+            for(int id=0;id<TrafficSimulation.Capacity;id++)
+            {
+                if(!sim.TryPose(id,1,out var car) || car.Speed>.05f || System.Math.Abs(car.Position.X-437.8f)>.01f) continue;
+                upstream|=car.Position.Y>=30 && car.Position.Y<36;
+                downstream|=car.Position.Y<30 && car.Position.Y>=24;
+            }
+            Assert.IsTrue(upstream && downstream,"02c must show the stopped queue spanning the join");
             long trips=sim.Count+sim.Completed;
             sim.SetDemand(TrafficDemand.Off);
             for(int i=0;i<1200*30 && sim.Count>0;i++) sim.Step();

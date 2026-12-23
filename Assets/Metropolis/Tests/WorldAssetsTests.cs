@@ -64,6 +64,40 @@ namespace Metropolis.Foundation.Tests
         }
 
         [Test]
+        public void BlenderBodiesFitTheReservedTrafficEnvelope()
+        {
+            var shader=Resources.Load<Shader>("Atlas/FleetFinish");
+            Assert.IsNotNull(shader);
+            Assert.IsFalse(ShaderUtil.ShaderHasError(shader));
+            var material=Resources.Load<Material>("Atlas/FleetPaint");
+            Assert.IsNotNull(material);
+            Assert.AreEqual(shader,material.shader);
+            Assert.IsTrue(material.enableInstancing);
+            var file=Resources.Load<TextAsset>("Atlas/Fleet");
+            Assert.IsNotNull(file);
+            using var data=new System.IO.BinaryReader(new System.IO.MemoryStream(file.bytes));
+            Assert.AreEqual(0x31544c46u,data.ReadUInt32());
+            for(int body=0;body<4;body++)
+            {
+                int n=data.ReadInt32(),size=data.ReadInt32(),surfaces=0;
+                Assert.That(n,Is.InRange(3,65535));
+                Assert.Greater(size,0);
+                Assert.AreEqual(0,size%3);
+                for(int i=0;i<n;i++)
+                {
+                    var v=new Vector3(data.ReadSingle(),data.ReadSingle(),data.ReadSingle());
+                    var normal=new Vector3(data.ReadSingle(),data.ReadSingle(),data.ReadSingle());
+                    if(!(Mathf.Abs(v.x)<=1.1f && v.y>=-.01f && v.y<=1.9f && Mathf.Abs(v.z)<=2.1f &&
+                        Mathf.Abs(normal.sqrMagnitude-1)<.002f)) Assert.Fail($"Invalid body {body} vertex {i}");
+                    surfaces|=1<<(int)(data.ReadUInt32()>>24);
+                }
+                Assert.AreEqual(63,surfaces);
+                for(int i=0;i<size;i++) if(data.ReadUInt16()>=n) Assert.Fail($"Invalid body {body} index {i}");
+            }
+            Assert.AreEqual(data.BaseStream.Length,data.BaseStream.Position);
+        }
+
+        [Test]
         public void TrafficSceneAndDemandControlsAreAvailable()
         {
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Metropolis/Scenes/Traffic.unity"));

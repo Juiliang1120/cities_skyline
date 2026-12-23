@@ -44,6 +44,12 @@ namespace Metropolis.Foundation
                 orbit.Move(1,true);
                 vehicles.Draw(flow,(float)clock.Alpha,orbit.Eye);
                 yield return Capture(folder,"02b-fleet");
+                // At 330 seconds the northern extension and the original avenue share a queue.
+                orbit.Focus(437.8f,30);
+                orbit.Drag(new Vector2(-36/.27f,-39/.22f),Screen.height,true);
+                orbit.Move(1,true);
+                Run(47);
+                yield return Capture(folder,"02c-queue-seam");
                 ui.Handle("language");
                 TrafficView();
                 ui.RoadCommand("flowOff");

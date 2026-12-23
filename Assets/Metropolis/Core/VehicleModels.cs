@@ -15,6 +15,8 @@ namespace Metropolis.Foundation
             (Body.Crossover,0xe1e0d6), (Body.Sedan,0xa53743), (Body.Crossover,0x537b71)
         };
         public static int Count => Fleet.Length;
+        public static int Style(int id) => (int)Fleet[id%Count].Style;
+        public static int Paint(int id) => Fleet[id%Count].Paint;
         const int Tail=0xc92b36;
         static readonly Model[] near=Build(true), far=Build(false);
 
@@ -25,20 +27,24 @@ namespace Metropolis.Foundation
             return models;
         }
 
-        public static void Append(RoadGeometry batch,int id,bool detailed,in VehiclePose car,float ground,float slope)
+        public static void Append(RoadGeometry batch,int id,bool detailed,in VehiclePose car,float ground,float slope,bool shadowOnly=false)
         {
             var model=(detailed?near:far)[id%Count];
             int start=batch.Vertices.Count;
             V f=car.Forward, r=new V(f.Y,-f.X);
             // Road surface lift is .28 m. Keep a small clearance on sampled slopes.
             float y=ground+car.Level+.31f;
-            foreach(var v in model.Vertices)
+            // The first quad is the contact shadow, shared with the Blender close-up.
+            int count=shadowOnly?4:model.Vertices.Length;
+            for(int i=0;i<count;i++)
             {
+                var v=model.Vertices[i];
                 V pos=car.Position+r*v.Point.X+f*v.Point.Y;
                 int color=v.Rgb==Tail && car.Speed<.5f ? 0xff4537 : v.Rgb;
                 batch.Vertices.Add(new RoadGeometry.Vertex(pos,y+v.Y+v.Point.Y*slope,color,v.Alpha));
             }
-            foreach(int i in model.Indices) batch.Indices.Add(start+i);
+            int size=shadowOnly?6:model.Indices.Length;
+            for(int i=0;i<size;i++) batch.Indices.Add(start+model.Indices[i]);
         }
 
         // Bake bevels, window trim and face lighting once, outside the rendering loop.

@@ -159,7 +159,7 @@ namespace Metropolis.Foundation
                 ref var c=ref cars[id];
                 if(c.Arc<0 || c.Next==c.End || c.Span>0) continue;
                 ref readonly var lane=ref routes.Lanes[c.Arc];
-                if(c.Leader>=0 || lane.Exit-c.Distance>6) continue;
+                if(lane.Continuous || c.Leader>=0 || lane.Exit-c.Distance>6) continue;
                 if(c.Requested==0) c.Requested=tick;
                 ref var gate=ref gates[lane.To];
                 if(gate.Owner>=0 || !Room(itinerary[c.Next])) continue;
@@ -177,10 +177,13 @@ namespace Metropolis.Foundation
                 if(c.Arc<0) continue;
                 c.Now=Sample(c);
                 sum+=c.Speed;
-                if((c.Requested>0 || c.Leader>=0) && c.Speed<.5f && c.Span==0) Queued++;
+                if(c.Speed<.5f && c.Span==0 && (c.Requested>0 || c.Leader>=0 || FollowingAcrossJoin(c))) Queued++;
             }
             MeanKph=Count==0 ? 0 : sum*3.6f/Count;
         }
+
+        bool FollowingAcrossJoin(in Car car) => car.Next<car.End &&
+            routes.Lanes[car.Arc].Continuous && tails[itinerary[car.Next]]>=0;
 
         void Move(int id,ref Car c)
         {
@@ -209,17 +212,36 @@ namespace Metropolis.Foundation
                 return;
             }
             float limit=lane.Exit;
-            if(c.Leader>=0)
+            // Look beyond a construction seam, including the portion of the headway
+            // that lies on the previous piece. Never reserve a junction here.
+            bool pass=lane.Continuous && c.Next<c.End;
+            if(c.Leader>=0) limit=cars[c.Leader].Distance-Spacing;
+            else if(pass)
             {
-                ref readonly var leader=ref cars[c.Leader];
-                limit=Math.Min(limit,leader.Distance-Spacing);
+                // Short consecutive pieces can each be shorter than the braking distance.
+                float horizon=c.Distance+lane.Speed*lane.Speed/8+Spacing;
+                for(int i=c.Next;i<c.End && limit<horizon;i++)
+                {
+                    int arc=itinerary[i];
+                    int tail=tails[arc];
+                    if(tail>=0) { limit+=cars[tail].Distance-Spacing; break; }
+                    limit+=routes.Lanes[arc].Exit;
+                    if(!routes.Lanes[arc].Continuous) break;
+                }
             }
             float remaining=Math.Max(0,limit-c.Distance);
             float exitSpeed=gate.Owner==id ? Math.Min(8,routes.Lanes[itinerary[c.Next]].Speed) : 0;
             float safe=MathF.Sqrt(exitSpeed*exitSpeed+2*4*remaining);
             c.Speed=Math.Min(Math.Min(safe,lane.Speed),c.Speed+3*Dt);
             c.Distance+=Math.Min(remaining,c.Speed*Dt);
-            if(c.Distance>=lane.Exit-.001f && c.Next==c.End)
+            if(pass && c.Distance>=lane.Exit)
+            {
+                float carry=c.Distance-lane.Exit;
+                Leave(c);
+                Enter(id,itinerary[c.Next++]);
+                c.Distance+=carry;
+            }
+            else if(c.Distance>=lane.Exit-.001f && c.Next==c.End)
             {
                 Leave(c);
                 c.Arc=-1; Count--; Completed++;
