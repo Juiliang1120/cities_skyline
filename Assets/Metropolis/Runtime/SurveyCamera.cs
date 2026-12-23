@@ -17,6 +17,7 @@ namespace Metropolis.Foundation
         public bool ReducedMotion;
         public float Sensitivity = 1;
         public Vector2 Center => center;
+        public Vector3 Eye => camera.transform.position;
         public float Heading => yaw;
         public float Distance => range;
 

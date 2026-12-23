@@ -181,7 +181,7 @@ namespace Metropolis.Foundation
             if(flow!=null)
             {
                 flow.Synchronize();
-                vehicles.Draw(flow,(float)clock.Alpha);
+                vehicles.Draw(flow,(float)clock.Alpha,orbit.Eye);
             }
             frames++;
             if (now-sampleTime < 250000) return;

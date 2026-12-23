@@ -349,6 +349,58 @@ namespace Metropolis.Foundation.Tests
             Assert.AreEqual(east+northStreet+northAvenue,sim.Count);
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void FleetGeometryFitsTheTrafficEnvelopeAndUsesValidIndices(bool detailed)
+        {
+            var mesh=new RoadGeometry(new RegionMap());
+            var car=new VehiclePose(V.Zero,V.UnitY,0,8);
+            for(int i=0;i<VehicleModels.Count;i++)
+            {
+                int start=mesh.Vertices.Count,offset=mesh.Indices.Count;
+                VehicleModels.Append(mesh,i,detailed,car,0,0);
+                int triangles=(mesh.Indices.Count-offset)/3;
+                Assert.That(triangles,Is.InRange(detailed?200:1,detailed?800:100));
+                for(int k=offset;k<mesh.Indices.Count;k++)
+                {
+                    int index=mesh.Indices[k];
+                    var v=mesh.Vertices[index];
+                    if(index<start || !(System.Math.Abs(v.Point.Y)<=2.13f &&
+                        System.Math.Abs(v.Point.X)<=1.09f && v.Y>=.30f && v.Y<2.3f) ||
+                        (uint)v.Rgb>0xffffff)
+                        Assert.Fail($"Invalid vertex on vehicle {i} at {k}");
+                }
+            }
+        }
+
+        [Test]
+        public void VehicleSlopeHeadingAndBrakeLampsFollowThePose()
+        {
+            var moving=new RoadGeometry(new RegionMap());
+            var stopped=new RoadGeometry(new RegionMap());
+            V center=new V(92,-11);
+            var car=new VehiclePose(center,-V.UnitX,3,5);
+            var idle=new VehiclePose(center,-V.UnitX,3,0);
+            var flat=new RoadGeometry(new RegionMap());
+            VehicleModels.Append(flat,0,true,new VehiclePose(V.Zero,V.UnitY,0,5),0,0);
+            VehicleModels.Append(moving,0,true,car,10,.125f);
+            VehicleModels.Append(stopped,0,true,idle,10,.125f);
+            int brakes=0;
+            for(int i=0;i<moving.Vertices.Count;i++)
+            {
+                var a=moving.Vertices[i]; var b=stopped.Vertices[i]; var local=flat.Vertices[i];
+                Assert.AreEqual(a.Point,b.Point);
+                Assert.AreEqual(center.X-local.Point.Y,a.Point.X,.0001f);
+                Assert.AreEqual(center.Y+local.Point.X,a.Point.Y,.0001f);
+                Assert.AreEqual(13+local.Y+.125f*local.Point.Y,a.Y,.0001f);
+                if(a.Rgb==b.Rgb) continue;
+                Assert.Less(local.Point.Y,0);
+                Assert.AreEqual(0xff4537,b.Rgb);
+                brakes++;
+            }
+            Assert.Greater(brakes,0);
+        }
+
         [Test]
         public void PlayerReviewBuildsOnRealTerrainAndDrainsHeavyDemand()
         {

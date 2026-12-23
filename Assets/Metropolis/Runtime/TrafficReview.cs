@@ -18,7 +18,7 @@ namespace Metropolis.Foundation
                 void Run(int seconds)
                 {
                     for(int i=0;i<seconds*10;i++) clock.Advance(100000);
-                    vehicles.Draw(flow,(float)clock.Alpha);
+                    vehicles.Draw(flow,(float)clock.Alpha,orbit.Eye);
                     ui.Refresh(clock,string.Empty);
                 }
                 yield return null;
@@ -37,6 +37,13 @@ namespace Metropolis.Foundation
                 Run(73);
                 if(flow.Queued==0) throw new InvalidOperationException("No traffic queue");
                 yield return Capture(folder,"02-junction");
+                // Same simulation tick, now close enough to inspect the high-detail models.
+                orbit.Focus(482,-126);
+                orbit.Zoom(-.8f);
+                orbit.Drag(new Vector2(36/.27f,32/.22f),Screen.height,true);
+                orbit.Move(1,true);
+                vehicles.Draw(flow,(float)clock.Alpha,orbit.Eye);
+                yield return Capture(folder,"02b-fleet");
                 ui.Handle("language");
                 TrafficView();
                 ui.RoadCommand("flowOff");
