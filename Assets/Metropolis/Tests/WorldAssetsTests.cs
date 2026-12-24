@@ -148,6 +148,17 @@ namespace Metropolis.Foundation.Tests
         }
 
         [Test]
+        public void TaipeiSceneImportsWithItsSurveyAndTypeface()
+        {
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Metropolis/Scenes/Taipei.unity"));
+            var data=Resources.Load<TextAsset>("Atlas/Taipei");
+            Assert.IsNotNull(data);
+            Assert.AreEqual(6.01f,new TaipeiTerrain(data.bytes).Elevation(0,0),.001f);
+            var font=Resources.Load<Font>("Fonts/NotoSansTC");
+            foreach(char c in "臺北基隆河大彎地形高程") Assert.IsTrue(font.HasCharacter(c),c.ToString());
+        }
+
+        [Test]
         public void TerrainShaderAndTypefaceResourcesAreAvailable()
         {
             var shader = Resources.Load<Shader>("Atlas/Coast");

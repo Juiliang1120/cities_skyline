@@ -16,6 +16,7 @@ namespace Metropolis.Foundation
         readonly Action<string> command;
         readonly SurveyCamera orbit;
         readonly Action<Vector2> pick;
+        readonly bool taipei;
         bool chinese, dragging, rotating;
         Vector2 origin, last;
         int pointer = -1;
@@ -37,8 +38,9 @@ namespace Metropolis.Foundation
         void Show(string id, bool visible) => root.Q(id).style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         void Active(string id, bool value) => tools[id].EnableInClassList("chosen",value);
 
-        public AtlasHud(UIDocument doc, SurveyCamera camera, Texture2D mini, Action<string> send, Action<Vector2> select, RoadTool editor, RoadArt icons, TrafficSimulation simulation=null)
+        public AtlasHud(UIDocument doc, SurveyCamera camera, Texture2D mini, Action<string> send, Action<Vector2> select, RoadTool editor, RoadArt icons, TrafficSimulation simulation=null, bool taipei=false)
         {
+            this.taipei=taipei;
             roads=editor; art=icons; flow=simulation;
             command = send;
             orbit = camera;
@@ -180,7 +182,14 @@ namespace Metropolis.Foundation
 
         void Localize()
         {
-            Text("place","Jade Inlet","青嶼灣");
+            root.EnableInClassList("traditional",chinese);
+            if(taipei)
+            {
+                Text("place","Taipei","臺北");
+                labels["place"].tooltip=L("Keelung River · MOI Taiwan 20 m DTM (2025) · Open Government Data License 1.0",
+                    "基隆河大彎 · 內政部 2025 年全臺灣 20 公尺地形模型 · 政府資料開放授權條款第 1 版");
+            }
+            else Text("place","Jade Inlet","青嶼灣");
             if(roads==null) Text("mode","Terrain survey","地形勘查");
             Tool("lines","Contours · 10 m","等高線 · 10 m");
             Tool("home","Reset view","重設視角");
@@ -345,6 +354,13 @@ namespace Metropolis.Foundation
             var p = hit.Value;
             bool water = p.y < 0;
             Text("selection",water ? "Water" : "Land",water ? "水域" : "陸地");
+            if(taipei)
+            {
+                Text("elevation","Elevation","地形高程");
+                labels["coord"].text=$"E {TaipeiTerrain.East+p.x:F0}   N {TaipeiTerrain.North+p.z:F0}";
+                labels["height"].text=$"{p.y+TaipeiTerrain.WaterLevel:F1} m";
+                return;
+            }
             Text("elevation",water ? "Water depth":"Elevation",water ? "水深":"海拔");
             labels["coord"].text = $"X  {p.x:F0} m     Z  {p.z:F0} m";
             labels["height"].text = $"{Mathf.Abs(p.y):F1} m";

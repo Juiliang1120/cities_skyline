@@ -10,11 +10,18 @@ namespace Metropolis.Foundation
         public const int Limit = 1024;
         readonly float[] heights = new float[(Cells + 1) * (Cells + 1)];
 
-        public RegionMap()
+        public TaipeiTerrain Survey { get; }
+        public RegionMap() : this(null) {}
+
+        public RegionMap(TaipeiTerrain survey)
         {
+            Survey=survey;
             for (int j = 0; j <= Cells; j++)
             for (int i = 0; i <= Cells; i++)
-                heights[j * (Cells + 1) + i] = Generate(i * Pitch - Half, j * Pitch - Half);
+            {
+                float x=i*Pitch-Half, z=j*Pitch-Half;
+                heights[j*(Cells+1)+i]=survey==null ? Generate(x,z) : survey.Elevation(x,z)-TaipeiTerrain.WaterLevel;
+            }
         }
 
         float[] graded, weight, weightedHeight, coverage;

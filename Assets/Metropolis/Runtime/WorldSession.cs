@@ -12,6 +12,7 @@ namespace Metropolis.Foundation
         [SerializeField] bool construction = false;
         [SerializeField] RoadArt roadArt = new RoadArt();
         [SerializeField] bool traffic = false;
+        [SerializeField] bool taipei = false;
         TrafficSimulation flow;
         TrafficMesh vehicles;
         RoadTool roads;
@@ -47,7 +48,13 @@ namespace Metropolis.Foundation
                 rig = new GameObject("Survey rig");
                 rig.transform.SetParent(transform,false);
                 rig.SetActive(false);
-                region = new RegionMap();
+                if(taipei)
+                {
+                    var grid=Resources.Load<TextAsset>("Atlas/Taipei");
+                    if(!grid) throw new InvalidOperationException("Taipei elevation grid unavailable.");
+                    region=new RegionMap(new TaipeiTerrain(grid.bytes));
+                }
+                else region = new RegionMap();
                 bool editable=construction || traffic;
                 land = new Landscape(transform,region,editable);
                 if(editable) roads=new RoadTool(transform,region,land,traffic);
@@ -71,8 +78,8 @@ namespace Metropolis.Foundation
 #if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
                 MacGestures.Start();
 #endif
-                ui = new AtlasHud(document,orbit,land.Overview,command,Select,roads,roadArt,flow);
-                if(traffic) TrafficView(true);
+                ui = new AtlasHud(document,orbit,land.Overview,command,Select,roads,roadArt,flow,taipei);
+                if(traffic) TrafficView(!taipei);
                 else if (construction)
                 {
                     orbit.Focus(300,-80);
@@ -102,6 +109,14 @@ namespace Metropolis.Foundation
         void TrafficView(bool entrance=false)
         {
             orbit.Reset();
+            if(taipei)
+            {
+                orbit.Focus(0,-200);
+                orbit.Zoom(.42f);
+                orbit.Drag(new Vector2(-18/.27f,-12/.22f),Screen.height,true);
+                orbit.Move(1,true);
+                return;
+            }
             if(entrance)
             {
                 orbit.Focus(RegionMap.Limit-56,-130);

@@ -10,7 +10,9 @@
 | [Phase 01 最終驗收報告 PDF](docs/phases/Phase01-acceptance.pdf) | 2026-12-19 | 有條件通過。Edit Mode 28/28，複驗未再出現兩則訊息，持續追蹤記憶體 | [實機紀錄與複驗結果](docs/phases/01.md#複驗結果) |
 | [Phase 02 最終驗收報告 PDF](docs/phases/Phase02-acceptance.pdf) | 2026-12-20 | 有條件通過。Edit Mode 77/77，Mac 版 11 張畫面與分段拆除流程已確認 | [道路驗收結果](docs/phases/02.md#驗收結果) |
 
-## Phase 03 · 青嶼灣交通模擬（開發中）
+## Phase 03 · 交通模擬（開發中）
+
+**Metropolis → Phase 03 → Open Taipei** 開啟[臺北基隆河大彎](docs/TAIPEI.md)，使用內政部 2025 年版 20 公尺 DTM。選 **Build Mac Taipei** 建置獨立版。原有青嶼灣的操作如下。
 
 [Blender 車款預覽](docs/screenshots/phase03-blender.png) · [跨段停等預覽](docs/screenshots/phase03-queue-seam.png) · [可編輯原檔與匯出說明](ArtSource/README.md)。兩張預覽均為 Blender 離線渲染。
 

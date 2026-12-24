@@ -40,7 +40,7 @@ namespace Metropolis.Foundation
             map = region; roads = editable;
             var shader = Resources.Load<Shader>("Atlas/Coast");
             if (!shader || !shader.isSupported) throw new InvalidOperationException("Coast shader unavailable");
-            parent = new GameObject("Jade Inlet");
+            parent = new GameObject(map.Survey==null ? "Jade Inlet" : "Taipei");
             parent.transform.SetParent(host, false);
             material = new Material(shader);
             Overview = new Texture2D(192, 192, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -49,6 +49,8 @@ namespace Metropolis.Foundation
                 for (int j = 0; j < RegionMap.Cells; j += RegionMap.Tile)
                 for (int i = 0; i < RegionMap.Cells; i += RegionMap.Tile)
                     MakeTile(i, j);
+                if(map.Survey!=null)
+                    for(int side=0;side<4;side++) MakeHorizon(side);
                 Overview.Apply(false, true);
                 points.Clear(); colors.Clear(); data.Clear(); indices.Clear();
             }
@@ -83,17 +85,15 @@ namespace Metropolis.Foundation
                 float h = map.Vertex(i, j);
                 var n = new Vector3(map.Height(x-8, z) - map.Height(x+8, z), 16,
                     map.Height(x, z-8) - map.Height(x, z+8)).normalized;
-                float meadow = .5f + .32f * RegionMap.Noise(x/123, z/123) + .17f * RegionMap.Noise(x/38, z/38);
-                Color ground = Color.Lerp(Rgb(0x62966d), Rgb(0xc6c676), meadow);
-                float stone = Mathf.Max((h-112)/89, (1-n.y)*4.8f);
-                ground = Color.Lerp(ground, Rgb(0xa89f89), stone);
-                ground = Color.Lerp(Rgb(0xe6d39f), ground, Mathf.SmoothStep(0, 1, Mathf.Clamp01((h-1)/4)));
-                ground = Tint(ground, .56f + .59f * Mathf.Max(0, Vector3.Dot(n, Sun)));
+                Color ground=Ground(x,z,h,n);
                 if (i % 2 == 0 && j % 2 == 0 && u < side && v < side)
                     Overview.SetPixel(i/2, j/2, h <= 0 ? Color.Lerp(Rgb(0x25758a), Rgb(0x75c9be), 1+h/18) : ground);
-                // The boundary lies below sea level. Extend only the outer water strip.
-                if (i == 0 || i == RegionMap.Cells) x *= 5;
-                if (j == 0 || j == RegionMap.Cells) z *= 5;
+                // Only the island has an entirely submerged perimeter.
+                if(map.Survey==null)
+                {
+                    if (i == 0 || i == RegionMap.Cells) x *= 5;
+                    if (j == 0 || j == RegionMap.Cells) z *= 5;
+                }
                 int a = points.Count;
                 Add(new Vector3(x, Mathf.Max(0, h), z), ground, h);
                 if (u < side && v < side)
@@ -108,18 +108,64 @@ namespace Metropolis.Foundation
                 float x = (left + Random01()*side)*RegionMap.Pitch - RegionMap.Half;
                 float z = (bottom + Random01()*side)*RegionMap.Pitch - RegionMap.Half;
                 float y = map.Height(x,z);
-                if (y < 4 || y > 168) continue;
+                if (y < (map.Survey==null ? 4 : 1.7f) || (map.Survey==null && y > 168)) continue;
                 float density = RegionMap.Noise(x/159, z/159) + .38f*RegionMap.Noise(x/38,z/38);
                 if (density + y*.004f < .38f && Random01() > .035f) continue;
                 if (roads) locations.Add(new V(x,z));
                 Plant(new Vector3(x,y,z));
             }
 
-            var mesh = new Mesh { name = $"Region {left} {bottom}", indexFormat = IndexFormat.UInt32 };
+            Upload($"Region {left} {bottom}",left,bottom,roads);
+        }
+
+        Color Ground(float x,float z,float h,Vector3 n)
+        {
+            float meadow = .5f + .32f * RegionMap.Noise(x/123, z/123) + .17f * RegionMap.Noise(x/38, z/38);
+            Color ground = Color.Lerp(Rgb(0x62966d), Rgb(0xc6c676), meadow);
+            float stone = Mathf.Max((h-112)/89, (1-n.y)*4.8f);
+            ground = Color.Lerp(ground, Rgb(0xa89f89), stone);
+            float beach=map.Survey==null ? (h-1)/4 : h/1.6f;
+            ground = Color.Lerp(Rgb(0xe6d39f), ground, Mathf.SmoothStep(0,1,Mathf.Clamp01(beach)));
+            return Tint(ground, .56f + .59f * Mathf.Max(0, Vector3.Dot(n, Sun)));
+        }
+
+        // Extend all four edges with actual survey samples. The inner row shares
+        // every vertex with the 8 m playable mesh, then spacing grows outward.
+        void MakeHorizon(int side)
+        {
+            points.Clear(); colors.Clear(); data.Clear(); indices.Clear();
+            const int stride=RegionMap.Cells+1, rows=40;
+            var survey=map.Survey;
+            for(int j=0;j<=rows;j++)
+            {
+                float d=RegionMap.Half+(TaipeiTerrain.Radius-RegionMap.Half)*(j/(float)rows);
+                for(int i=0;i<stride;i++)
+                {
+                    float x=d*(i-RegionMap.Cells/2)/(RegionMap.Cells/2), z=d;
+                    for(int turn=0;turn<side;turn++) (x,z)=(z,-x);
+                    float h=Height(x,z);
+                    var n=new Vector3(Height(x-20,z)-Height(x+20,z),40,Height(x,z-20)-Height(x,z+20)).normalized;
+                    int k=points.Count;
+                    Add(new Vector3(x,Mathf.Max(0,h),z),Ground(x,z,h,n),h);
+                    if(i==RegionMap.Cells || j==rows) continue;
+                    Triangle(k,k+stride,k+1);
+                    Triangle(k+1,k+stride,k+stride+1);
+                }
+            }
+            Upload($"Taipei horizon {side}",0,0,false);
+
+            float Height(float x,float z) => survey.Elevation(
+                Mathf.Clamp(x,-TaipeiTerrain.Radius,TaipeiTerrain.Radius),
+                Mathf.Clamp(z,-TaipeiTerrain.Radius,TaipeiTerrain.Radius))-TaipeiTerrain.WaterLevel;
+        }
+
+        void Upload(string name,int left,int bottom,bool editable)
+        {
+            var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
             meshes.Add(mesh);
             mesh.SetVertices(points); mesh.SetColors(colors); mesh.SetUVs(0, data);
             mesh.SetTriangles(indices, 0);
-            if (roads) woodland.Add(new TileData { Mesh=mesh, Indices=indices.ToArray(),
+            if (editable) woodland.Add(new TileData { Mesh=mesh, Indices=indices.ToArray(),
                 Trees=locations.ToArray(), X=left, Z=bottom, Visible=locations.Count, Original=points.ToArray() });
             else mesh.UploadMeshData(true);
             var tile = new GameObject(mesh.name);

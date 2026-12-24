@@ -103,3 +103,10 @@
 #trafficTray #speedValue { min-width: 80px; }
 #trafficTray #queueValue { color: #f4c592; }
 #trafficTray #arrivalsValue { min-width: 46px; color: #a6ebbd; }
+
+/* Overpass Mono sits above Noto Sans TC at the same flex centre.
+   Apply in panel units so the correction follows HUD scale and Retina. */
+#world.roads.traditional #trafficTray Label.number,
+#world.roads.traditional #playback Label.number,
+#world.roads.traditional .detail Label.number,
+#world.roads.traditional #inspector #height { top: 2px; }

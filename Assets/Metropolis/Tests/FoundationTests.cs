@@ -203,6 +203,71 @@ namespace Metropolis.Foundation.Tests
             Assert.AreEqual(0f,map.Surface(-2000,-2000));
         }
 
+        static byte[] TaipeiBytes([System.Runtime.CompilerServices.CallerFilePath] string source="")
+        {
+            var dir=System.IO.Path.GetDirectoryName(source);
+            return System.IO.File.ReadAllBytes(System.IO.Path.Combine(dir,"../../Resources/Atlas/Taipei.bytes"));
+        }
+
+        [Test]
+        public void TaipeiPreservesSurveyOrientationAndInterpolatesBetweenSamples()
+        {
+            var grid=new TaipeiTerrain(TaipeiBytes());
+            Assert.AreEqual(6.01f,grid.Elevation(0,0),.001f);
+            Assert.AreEqual(5.92f,grid.Elevation(20,20),.001f);
+            Assert.AreEqual(6.32f,grid.Elevation(-20,-20),.001f);
+            Assert.AreEqual(50.21f,grid.Elevation(0,1000),.001f);
+            Assert.AreEqual(-2.08f,grid.Elevation(0,-440),.001f);
+            float mid=(6.01f+grid.Elevation(20,0)+grid.Elevation(0,20)+5.92f)/4;
+            Assert.AreEqual(mid,grid.Elevation(10,10),.001f);
+            var map=new RegionMap(grid);
+            Assert.AreEqual(6.01f-TaipeiTerrain.WaterLevel,map.Height(0,0),.001f);
+            Assert.AreEqual(0,map.Surface(0,-440));
+            for(int i=-RegionMap.Half;i<=RegionMap.Half;i+=RegionMap.Pitch)
+            foreach(int side in new[]{-RegionMap.Half,RegionMap.Half})
+            {
+                Assert.AreEqual(grid.Elevation(i,side)-TaipeiTerrain.WaterLevel,map.Height(i,side),.001f);
+                Assert.AreEqual(grid.Elevation(side,i)-TaipeiTerrain.WaterLevel,map.Height(side,i),.001f);
+            }
+        }
+
+        [Test]
+        public void TaipeiRejectsInvalidSurveyData()
+        {
+            Assert.Throws<System.IO.InvalidDataException>(()=>new TaipeiTerrain(Array.Empty<byte>()));
+            byte[] bytes=TaipeiBytes();
+            bytes[4]++;
+            Assert.Throws<System.IO.InvalidDataException>(()=>new TaipeiTerrain(bytes));
+            bytes[4]--;
+            Array.Copy(BitConverter.GetBytes(-32767f),0,bytes,16,4);
+            Assert.Throws<System.IO.InvalidDataException>(()=>new TaipeiTerrain(bytes));
+        }
+
+        [Test]
+        public void TaipeiExampleRetainsRoadEditingAndBoundaryTraffic()
+        {
+            var map=new RegionMap(new TaipeiTerrain(TaipeiBytes()));
+            var graph=new RoadNetwork(map.NaturalHeight);
+            TrafficExample.Build(graph,()=>map.Grade(graph));
+            Assert.AreEqual(7,graph.Paths.Count);
+            var cash=graph.Funds;
+            Assert.IsTrue(graph.Undo());
+            map.Grade(graph);
+            Assert.AreEqual(6,graph.Paths.Count);
+            Assert.IsTrue(graph.Redo());
+            map.Grade(graph);
+            Assert.AreEqual(cash,graph.Funds);
+            var flow=new TrafficSimulation(graph);
+            Assert.AreEqual(3,flow.EntranceCount);
+            for(int i=0;i<6000;i++) flow.Step();
+            Assert.Greater(flow.Count,0);
+            long trips=flow.Completed+flow.Count;
+            flow.SetDemand(TrafficDemand.Off);
+            for(int i=0;i<30000 && flow.Count>0;i++) flow.Step();
+            Assert.AreEqual(0,flow.Count);
+            Assert.AreEqual(trips,flow.Completed);
+        }
+
         [Test]
         public void MinimapRoundTripsAndCameraStaysInsideSurvey()
         {
