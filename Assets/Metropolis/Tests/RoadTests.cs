@@ -663,6 +663,102 @@ namespace Metropolis.Foundation.Tests
             Assert.IsTrue(mesh.Vertices.All(v=>Math.Abs(v.Y)<500));
         }
 
+        [Test]
+        public void CurveHandleAndLongLineStayUnderPointer()
+        {
+            var g=Flat();
+            Add(g,RoadKind.Street,new V(0,0),new V(400,0));
+            var raw=new V(300,3);
+            var pointer=new RoadPointer(raw,10,0);
+            Assert.AreEqual(raw,pointer.Resolve(g,V.Zero,V.UnitX,true,true,false,true,true,
+                out _,out _,out bool snapped));
+            Assert.IsFalse(snapped);
+            raw=new V(300,32);
+            pointer=new RoadPointer(raw,10,0);
+            Assert.AreEqual(raw,pointer.Resolve(g,V.Zero,V.UnitX,false,true,false,true,true,
+                out _,out _,out _));
+            Assert.AreEqual(RoadNetwork.Grid(raw),pointer.Resolve(g,V.Zero,V.UnitX,true,true,true,true,true,
+                out _,out _,out _));
+        }
+
+        [Test]
+        public void AngleAndBoundaryRequireScreenProximity()
+        {
+            var g=Flat();
+            var p=new V(200,2);
+            V Align(float gap) => new RoadPointer(p,8,0,(q,l)=>gap).Resolve(g,V.Zero,V.UnitX,
+                false,false,false,true,false,out _,out _,out _);
+            Assert.AreEqual(0,Align(5).Y,.001f);
+            Assert.AreEqual(p,Align(5.1f));
+            var border=new V(RegionMap.Limit-3,55);
+            V Border(float gap) => new RoadPointer(border,8,0,(q,l)=>gap).Resolve(g,null,V.UnitX,
+                false,true,false,true,true,out _,out _,out _);
+            Assert.AreEqual(RegionMap.Limit,Border(10).X);
+            Assert.AreEqual(border,Border(11));
+        }
+
+        [Test]
+        public void RoadSnapPrefersNearbyCentrelineAndUsesDeckHeight()
+        {
+            var g=Flat();
+            Add(g,RoadKind.Avenue,V.Zero,new V(150,0),level:9);
+            V raw=new V(9,1);
+            var aim=new RoadPointer(raw,12,0,(q,l)=>l==9?V.Distance(raw,q):100);
+            Assert.IsTrue(aim.TryRoad(g,false,out _,out var p,out _));
+            Assert.AreEqual(new V(9,0),p);
+            Assert.IsFalse(aim.TryRoad(g,true,out _,out _,out _));
+            var near=new RoadPointer(new V(2,1),12,9);
+            Assert.IsTrue(near.TryRoad(g,true,out _,out p,out _));
+            Assert.AreEqual(V.Zero,p);
+        }
+
+        [TestCaseSource(nameof(Kinds))]
+        public void SlopedCurveHasOnePavedSurfacePerSample(RoadKind kind)
+        {
+            var map=new RegionMap();
+            var g=new RoadNetwork(map.NaturalHeight);
+            Add(g,kind,new V(705,-565),new V(895,-388),new V(755,-415));
+            map.Grade(g);
+            var mesh=new RoadGeometry(map);
+            mesh.Render(g,false);
+            AssertPavementFaces(mesh);
+            // Sample the hillside where the terrain mesh changes planes.
+            const int size=160;
+            var samples=new byte[size*size];
+            int walks=0,asphalt=0;
+            for(int j=0;j<mesh.Indices.Count;j+=3)
+            {
+                var a=mesh.Vertices[mesh.Indices[j]];
+                if(a.Rgb!=0x555e63 && a.Rgb!=0xc9c8bb) continue;
+                var b=mesh.Vertices[mesh.Indices[j+1]];
+                var c=mesh.Vertices[mesh.Indices[j+2]];
+                V origin=new V(720,-495);
+                V low=(V.Min(a.Point,V.Min(b.Point,c.Point))-origin)*4;
+                V high=(V.Max(a.Point,V.Max(b.Point,c.Point))-origin)*4;
+                V u=b.Point-a.Point,v=c.Point-a.Point;
+                float det=u.X*v.Y-u.Y*v.X;
+                for(int y=Math.Max(0,(int)low.Y);y<size && y<=high.Y;y++)
+                for(int x=Math.Max(0,(int)low.X);x<size && x<=high.X;x++)
+                {
+                    V p=origin+new V(x,y)*.25f,r=p-a.Point;
+                    float s=(r.X*v.Y-r.Y*v.X)/det,t=(u.X*r.Y-u.Y*r.X)/det;
+                    if(s<=.0001f || t<=.0001f || s+t>=.9999f) continue;
+                    int i=y*size+x;
+                    if(samples[i]!=0) Assert.Fail("Overlapping pavement at "+p);
+                    samples[i]=1;
+                    if(a.Rgb==0x555e63) asphalt++;
+                    else
+                    {
+                        walks++;
+                        float surface=a.Y+s*(b.Y-a.Y)+t*(c.Y-a.Y);
+                        if(surface<=map.Surface(p.X,p.Y)) Assert.Fail("Buried sidewalk at "+p);
+                    }
+                }
+            }
+            Assert.Greater(walks,100);
+            Assert.Greater(asphalt,100);
+        }
+
         [Test] public void SnappingRespectsGridAndLocalAxis()
         {
             Assert.AreEqual(new V(-16,8),RoadNetwork.Grid(new V(-17,10)));

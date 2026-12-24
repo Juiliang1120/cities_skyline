@@ -83,19 +83,24 @@ namespace Metropolis.Foundation
         // Match the mesh diagonal exactly, including shorelines and tile edges.
         public float Height(float x,float z) => Sample(graded??heights,x,z);
         public float NaturalHeight(float x,float z) => Sample(heights,x,z);
-        static float Sample(float[] grid,float x,float z)
+        static float Sample(float[] grid,float x,float z) => Sample(grid,x,z,out _);
+        static float Sample(float[] grid,float x,float z,out int plane)
         {
             float Vertex(int u,int v) => grid[v*(Cells+1)+u];
             float a = Math.Max(0, Math.Min(Cells, (x + Half) / Pitch));
             float b = Math.Max(0, Math.Min(Cells, (z + Half) / Pitch));
             int i = Math.Min((int)a, Cells - 1), j = Math.Min((int)b, Cells - 1);
             float u = a - i, v = b - j, east = Vertex(i + 1, j), north = Vertex(i, j + 1);
+            plane=2*(j*Cells+i)+(u+v<=1?0:1);
             return u + v <= 1
                 ? Vertex(i, j) * (1 - u - v) + east * u + north * v
                 : Vertex(i + 1, j + 1) * (u + v - 1) + north * (1 - u) + east * (1 - v);
         }
 
         public float Surface(float x, float z) => Math.Max(0, Height(x, z));
+
+        internal float Surface(float x,float z,out int plane) =>
+            Math.Max(0,Sample(graded??heights,x,z,out plane));
 
         static float Hash(int x, int z)
         {

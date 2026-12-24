@@ -145,12 +145,14 @@ namespace Metropolis.Foundation
             last = p;
         }
 
+        Vector2 SurfaceUV(Vector2 point) => new Vector2(point.x/surface.layout.width,point.y/surface.layout.height);
+
         void EndPointer(PointerUpEvent e)
         {
             if (e.pointerId != pointer) return;
             CancelDrag();
             if (!dragging && e.button == 0)
-                pick(new Vector2(e.localPosition.x/surface.layout.width,e.localPosition.y/surface.layout.height));
+                pick(SurfaceUV(e.localPosition));
         }
 
         public void CancelDrag()

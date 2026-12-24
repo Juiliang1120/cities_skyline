@@ -6,6 +6,8 @@ using Keyboard = UnityEngine.InputSystem.Keyboard;
 using Key = UnityEngine.KeyCode;
 #endif
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Metropolis.Foundation.Tests")]
+
 namespace Metropolis.Foundation
 {
     internal sealed class SurveyCamera
@@ -105,7 +107,14 @@ namespace Metropolis.Foundation
             camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(pivot-eye,Vector3.up));
         }
 
-        public bool Pick(Vector2 uv, out Vector3 hit, RoadNetwork roads=null)
+        public Vector3 MarkerScreen(System.Numerics.Vector2 point,int level) =>
+            camera.WorldToScreenPoint(new Vector3(point.X,map.Surface(point.X,point.Y)+level+
+                RoadGeometry.MarkerHeight,point.Y));
+
+        public float RoadRadius(Vector3 hit) => Mathf.Clamp(Vector3.Distance(Eye,hit)*.012f,.6f,16);
+
+        public bool Pick(Vector2 uv, out Vector3 hit, RoadNetwork roads=null,float lift=0,
+            System.Func<System.Numerics.Vector2,int,float> pixels=null)
         {
             var ray = camera.ViewportPointToRay(new Vector3(uv.x,1-uv.y,0));
             hit = default;
@@ -117,23 +126,29 @@ namespace Metropolis.Foundation
                 float gap=p.y-map.Surface(p.x,p.z);
                 // At a low camera pitch the ground below a raised deck can
                 // project several metres beyond the intended road segment.
-                if(levels!=0 && gap<=12.28f && previous>gap)
+                if(levels!=0 && gap<=12+Mathf.Max(.28f,lift) && previous>gap)
                 {
                     for(int level=12;level>0;level--)
                     {
-                        float deck=level+.28f;
+                        float deck=level+Mathf.Max(.28f,lift);
                         if((levels&(1<<level))==0 || previous<=deck || gap>deck) continue;
                         var q=Refine(t,deck);
-                        if(roads.PickEdge(new System.Numerics.Vector2(q.x,q.z),out var edge) && edge.Path.Level==level)
+                        var point=new System.Numerics.Vector2(q.x,q.z);
+                        if(!roads.PickEdge(point,out var edge) || edge.Path.Level!=level) continue;
+                        // An elevated shoulder outside the screen snap radius
+                        // must not displace a free cursor on the ground below.
+                        if(pixels!=null)
                         {
-                            hit=q;
-                            return true;
+                            var aim=new RoadPointer(point,RoadRadius(q),level,pixels);
+                            if(!aim.TryRoad(roads,false,out var road,out _,out _) || road.Level!=level) continue;
                         }
+                        hit=q;
+                        return true;
                     }
                 }
                 previous=gap;
-                if(gap>0) continue;
-                hit=Refine(t,0);
+                if(gap>lift) continue;
+                hit=Refine(t,lift);
                 return Mathf.Max(Mathf.Abs(hit.x),Mathf.Abs(hit.z))<=RegionMap.Limit;
             }
             return false;

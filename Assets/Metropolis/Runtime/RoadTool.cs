@@ -129,7 +129,7 @@ namespace Metropolis.Foundation
             return true;
         }
 
-        public void Point(Vector3 hit,float tolerance,bool click)
+        public void Point(Vector3 hit,float tolerance,bool click,Func<V,int,float> pixels=null)
         {
             if(!Active) return;
             V raw=new V(hit.x,hit.z);
@@ -150,18 +150,11 @@ namespace Metropolis.Foundation
                 ghost.Upload();
                 return;
             }
-            var road=Network.Nearest(raw,tolerance,out V nearest,out V tangent);
-            bool snapped=Snap && road!=null && !NeedsHandle;
-            bool onRoad=snapped;
-            V p=snapped?nearest:Grid?RoadNetwork.Grid(raw):raw;
-            if (!snapped && start.HasValue && Angle && !handle.HasValue && !Grid)
-                p=RoadNetwork.Angle(start.Value,p,axis);
-            if(boundary!=null && Snap && !onRoad && !NeedsHandle)
-            {
-                p=RoadNetwork.SnapBoundary(p);
-                snapped=Math.Abs(p.X)==RegionMap.Limit || Math.Abs(p.Y)==RegionMap.Limit;
-            }
-            if(!click && Visible && Snapped==snapped && V.DistanceSquared(current,p)<.0025f) return;
+            var pointer=new RoadPointer(raw,tolerance,Level,pixels);
+            V p=pointer.Resolve(Network,start,axis,NeedsHandle,Snap,Grid,Angle&&!Curve,
+                boundary!=null,out var road,out var tangent,out bool snapped);
+            bool onRoad=road!=null;
+            if(!click && Visible && Snapped==snapped && current==p) return;
             current=p; Snapped=snapped; Visible=true;
             var shape=ghost.Shape;
             shape.Clear();
@@ -221,8 +214,9 @@ namespace Metropolis.Foundation
                 }
                 shape.Ring(a,Level,tolerance*.66f,0xc3f4ff);
             }
-            shape.Ring(p,Level,tolerance*.72f,Error!=RoadError.None?0xff7769:snapped?0x98ffce:0xc3f4ff);
-            if(snapped) shape.Ring(p,Level,tolerance*.45f,0xffffff);
+            int markerLevel=!Drawing && onRoad ? road.Level : Level;
+            shape.Ring(p,markerLevel,tolerance*.72f,Error!=RoadError.None?0xff7769:snapped?0x98ffce:0xc3f4ff);
+            if(snapped) shape.Ring(p,markerLevel,tolerance*.45f,0xffffff);
             ghost.Upload();
         }
 

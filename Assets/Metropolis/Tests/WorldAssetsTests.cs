@@ -8,6 +8,42 @@ namespace Metropolis.Foundation.Tests
     public sealed class WorldAssetsTests
     {
         [Test]
+        public void RoadMarkerProjectsBackToThePointerOnSlopes()
+        {
+            var host=new GameObject("Road projection check");
+            var target=new RenderTexture(1600,900,16);
+            try
+            {
+                var camera=host.AddComponent<Camera>();
+                camera.enabled=false;
+                camera.targetTexture=target;
+                var orbit=new SurveyCamera(camera,new RegionMap());
+                orbit.Focus(755,-455);
+                foreach(float drag in new[]{0f,120f})
+                {
+                    orbit.Zoom(-.8f);
+                    orbit.Zoom(-.8f);
+                    orbit.Drag(new Vector2(80,drag),900,true);
+                    orbit.Move(1,true);
+                    foreach(int level in new[]{0,9,12})
+                    foreach(var uv in new[]{new Vector2(.38f,.43f),new Vector2(.62f,.57f)})
+                    {
+                        Assert.IsTrue(orbit.Pick(uv,out var hit,null,level+RoadGeometry.MarkerHeight));
+                        var projected=orbit.MarkerScreen(new System.Numerics.Vector2(hit.x,hit.z),level);
+                        Assert.Greater(projected.z,0);
+                        Assert.AreEqual(uv.x*target.width,projected.x,.25f);
+                        Assert.AreEqual((1-uv.y)*target.height,projected.y,.25f);
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        [Test]
         public void HudImportsWithAllControlsAndTheme()
         {
             var tree = Resources.Load<VisualTreeAsset>("Atlas/World");

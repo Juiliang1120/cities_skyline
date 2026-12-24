@@ -231,11 +231,29 @@ namespace Metropolis.Foundation
 
         int lastCost=-1, lastAngle;
         RoadError lastError;
-        float Tolerance => Mathf.Clamp(orbit.Distance*.012f,2,16);
-        public void ClickRoad(Vector3 hit)
+        Vector2 pointerScreen;
+        Func<System.Numerics.Vector2,int,float> markerDistance;
+        float MarkerDistance(System.Numerics.Vector2 point,int level)
         {
-            roads.Point(hit,Tolerance,true);
-            UpdateTools();
+            Vector3 screen=orbit.MarkerScreen(point,level);
+            return screen.z>0 ? Vector2.Distance(pointerScreen,new Vector2(screen.x,screen.y)) : float.MaxValue;
+        }
+
+        // Both pointer-up events and live previews use the same surface UV,
+        // ray height, snap radius and final screen-space check.
+        public bool PointRoad(Vector2 uv,bool click)
+        {
+            bool edit=roads.Upgrading || roads.Demolish;
+            float lift=edit ? 0 : roads.Level+RoadGeometry.MarkerHeight;
+            bool pickDeck=edit || (!roads.Drawing && roads.Snap && roads.Level==0);
+
+            pointerScreen=new Vector2(uv.x*Screen.width,(1-uv.y)*Screen.height);
+            markerDistance??=MarkerDistance;
+            if(!orbit.Pick(uv,out var hit,pickDeck ? roads.Network : null,lift,edit ? null : markerDistance)) return false;
+            float radius=orbit.RoadRadius(hit);
+            roads.Point(hit,radius,click,markerDistance);
+            if(click) UpdateTools();
+            return true;
         }
 
         public void RoadFrame()
@@ -257,12 +275,11 @@ namespace Metropolis.Foundation
 #endif
             pos.y=Screen.height-pos.y;
             Vector2 at=RuntimePanelUtils.ScreenToPanel(surface.panel,pos);
-            if(surface.panel.Pick(at)!=surface || !orbit.Pick(new Vector2(pos.x/Screen.width,pos.y/Screen.height),out var hit,roads.Network))
+            if(surface.panel.Pick(at)!=surface || !PointRoad(SurfaceUV(surface.WorldToLocal(at)),false))
             {
                 if(roads.Visible) { roads.Hide(); ResetQuote(); }
                 return;
             }
-            roads.Point(hit,Tolerance,false);
             DrawMeasurement(at);
         }
 

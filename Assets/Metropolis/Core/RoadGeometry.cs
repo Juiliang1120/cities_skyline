@@ -13,20 +13,62 @@ namespace Metropolis.Foundation
             public readonly float Y;
             public readonly int Rgb;
             public readonly byte Alpha;
-            public Vertex(V point,float y,int rgb,byte alpha)
-            { Point=point; Y=y; Rgb=rgb; Alpha=alpha; }
+            internal readonly int Plane;
+            public Vertex(V point,float y,int rgb,byte alpha,int plane=-1)
+            { Point=point; Y=y; Rgb=rgb; Alpha=alpha; Plane=plane; }
         }
         public readonly List<Vertex> Vertices = new List<Vertex>();
         public readonly List<int> Indices = new List<int>();
         readonly RegionMap map;
-        const int Asphalt=0x555e63, Stripe=0xf5f2df, Sky=0xc3f4ff;
+        const int Asphalt=0x555e63, Sidewalk=0xc9c8bb, Stripe=0xf5f2df, Sky=0xc3f4ff;
         public RoadGeometry(RegionMap terrain) => map=terrain;
         public void Clear() { Vertices.Clear(); Indices.Clear(); }
         static V Normal(V d) => new V(-d.Y,d.X);
-        void Add(V p,float lift,int color,byte opacity=255) =>
-            Vertices.Add(new Vertex(p,map.Surface(p.X,p.Y)+.28f+lift,color,opacity));
+        void Add(V p,float lift,int color,byte opacity=255)
+        {
+            float ground=map.Surface(p.X,p.Y,out int plane);
+            Vertices.Add(new Vertex(p,ground+.28f+lift,color,opacity,plane));
+        }
 
-        void Face(int a,int b,int c) { Indices.Add(a); Indices.Add(b); Indices.Add(c); }
+        void Face(int a,int b,int c)
+        {
+            var first=Vertices[a];
+            if((first.Rgb==Asphalt || first.Rgb==Sidewalk) &&
+                (first.Plane!=Vertices[b].Plane || first.Plane!=Vertices[c].Plane))
+                PavementFace(a,b,c,0);
+            else Triangle(a,b,c);
+        }
+
+        void Triangle(int a,int b,int c) { Indices.Add(a); Indices.Add(b); Indices.Add(c); }
+
+        // A straight edge can dip below a ridge between two terrain planes.
+        // Split the same shared edge on both faces, only where clearance is lost.
+        void PavementFace(int a,int b,int c,int depth)
+        {
+            if(depth<4)
+            {
+                for(int i=0;i<3;i++)
+                {
+                    var u=Vertices[a];
+                    var v=Vertices[b];
+                    if(u.Plane!=v.Plane)
+                    {
+                        V mid=(u.Point+v.Point)*.5f;
+                        float floor=map.Surface(mid.X,mid.Y,out int plane)+level+.28f;
+                        if(floor>(u.Y+v.Y)*.5f+.12f)
+                        {
+                            int k=Vertices.Count;
+                            Vertices.Add(new Vertex(mid,floor,u.Rgb,255,plane));
+                            PavementFace(a,k,c,depth+1);
+                            PavementFace(k,b,c,depth+1);
+                            return;
+                        }
+                    }
+                    int next=a; a=b; b=c; c=next;
+                }
+            }
+            Triangle(a,b,c);
+        }
         void Quad(V a,V b,V c,V d,float lift,int rgb,byte alpha=255)
         {
             int start=Vertices.Count;
@@ -67,13 +109,15 @@ namespace Metropolis.Foundation
         }
 
         static V Unit(float angle) => new V(MathF.Cos(angle),MathF.Sin(angle));
+        const float MarkerLift=.6f;
+        public const float MarkerHeight=.28f+MarkerLift;
         public void Ring(V p,float level,float radius,int color)
         {
             V u=V.UnitX;
             for (int i=1;i<=32;i++)
             {
                 V v=Unit(i*MathF.PI/16);
-                Quad(p+u*radius,p+u*radius*.8f,p+v*radius*.8f,p+v*radius,level+.6f,color,224);
+                Quad(p+u*radius,p+u*radius*.8f,p+v*radius*.8f,p+v*radius,level+MarkerLift,color,224);
                 u=v;
             }
         }
@@ -81,12 +125,19 @@ namespace Metropolis.Foundation
         readonly RoadRibbon ribbon=new RoadRibbon();
         int level;
 
+        // Asphalt and paving meet at one edge. Two independent, overlapping
+        // height interpolations can cross even with a vertical offset.
+        const float Curb=.74f;
+        const int WalkBands=3;
+        static int AsphaltBands(float half) => 2*(int)Math.Ceiling(half*.5f);
+
         // Include every station, even when a dash starts or ends part way
         // through a sample. Pavement and markings then share the same bends.
         void Strip(float start,float end,float left,float right,int rgb,float lift,byte alpha=255)
         {
             if(end<=start) return;
-            int across=Math.Max(1,(int)Math.Ceiling((right-left)/2));
+            int across=rgb==Asphalt ? AsphaltBands(right) : rgb==Sidewalk ? WalkBands :
+                Math.Max(1,(int)Math.Ceiling((right-left)/2));
             int previous=0,segments=0;
             Row(ribbon.At(start));
             for(int i=ribbon.Next(start);i<ribbon.Count && ribbon.Distance(i)<end;i++)
@@ -106,7 +157,11 @@ namespace Metropolis.Foundation
                 }
                 int row=Vertices.Count;
                 for(int j=0;j<=count;j++)
-                    Add(section.Offset(left+(right-left)*j/count),level+lift,rgb,alpha);
+                {
+                    float offset=j==count ? right : left+(right-left)*j/count;
+                    bool seam=rgb==Sidewalk && j==(left<0 ? count : 0);
+                    Add(section.Offset(offset),level+(seam?0:lift),rgb,alpha);
+                }
                 // Advance whichever row has the next transverse sample.
                 if(segments!=0)
                 {
@@ -171,7 +226,7 @@ namespace Metropolis.Foundation
             bool median=kind==RoadKind.Boulevard;
             float a=closed ? 0 : firstTrim;
             float b=ribbon.Length-(closed ? 0 : lastTrim);
-            Strip(a,b,-w,w,Asphalt,0);
+            Strip(a,b,-w*Curb,w*Curb,Asphalt,0);
             if(level>0 && !closed)
             {
                 var first=ribbon[0];
@@ -186,7 +241,7 @@ namespace Metropolis.Foundation
             float spacing=closed ? Interval(14) : 14;
             foreach(int s in Sides)
             {
-                float side=w*s, margin=w*.74f*s;
+                float side=w*s, margin=w*Curb*s;
                 if(level>0)
                 {
                     V last=ribbon.At(a).Offset(side);
@@ -198,7 +253,7 @@ namespace Metropolis.Foundation
                     }
                     Wall(last,ribbon.At(b).Offset(side),level);
                 }
-                Strip(a,b,Math.Min(side,margin),Math.Max(side,margin),0xc9c8bb,.11f);
+                Strip(a,b,Math.Min(side,margin),Math.Max(side,margin),Sidewalk,.11f);
                 Strip(a,b,margin*.91f-.115f,margin*.91f+.115f,Stripe,.1f);
                 if(spec.Lanes==4) Dashes(side*(median?.44f:.37f),.12f);
                 if(kind==RoadKind.Street||median)
@@ -287,6 +342,7 @@ namespace Metropolis.Foundation
         readonly List<RoadMouth> arms=new List<RoadMouth>();
         void Junction(RoadNode node,List<int> indices,IReadOnlyList<RoadEdge> edges)
         {
+            level=node.Level;
             arms.Clear();
             foreach(int index in indices) arms.Add(new RoadMouth(edges[index].Outgoing(node),node.Point,edges[index].Trim(node)));
             arms.Sort((a,b)=>a.Angle.CompareTo(b.Angle));
@@ -298,22 +354,42 @@ namespace Metropolis.Foundation
                 RoadMouth a=arms[i],b=arms[(i+1)%arms.Count];
                 // Fill the mouth up to the trimmed asphalt, not beyond the
                 // rounded curb (especially noticeable when changing width).
-                int across=(int)Math.Ceiling(a.Half);
+                int across=AsphaltBands(a.Half*Curb);
                 for(int j=0;j<across;j++)
-                    Fill(node,rings,a.Side(2f*j/across-1),a.Side(2f*(j+1)/across-1));
+                    Fill(node,rings,a.Side(Curb*(2f*j/across-1)),a.Side(Curb*(2f*(j+1)/across-1)));
                 V outer=a.Side(1),inner=a.Side(.74f),edge=a.Side(.74f*.91f);
                 int steps=a.Steps(b,node.Point);
                 for(int k=1;k<=steps;k++)
                 {
                     float t=k/(float)steps;
                     V next=a.Corner(b,node.Point,1,t),curb=a.Corner(b,node.Point,.74f,t),paint=a.Corner(b,node.Point,.74f*.91f,t);
-                    Fill(node,rings,outer,next);
-                    Quad(outer,inner,curb,next,node.Level+.11f,0xc9c8bb);
+                    Fill(node,rings,inner,curb);
+                    CornerWalk(inner,outer,curb,next,node.Level);
                     V n=Stroke(inner-edge),m=Stroke(curb-paint);
                     Quad(edge-n,edge+n,paint+m,paint-m,node.Level+.1f,Stripe);
                     if(node.Level>0) Wall(outer,next,node.Level);
                     outer=next; inner=curb; edge=paint;
                 }
+            }
+        }
+
+        void CornerWalk(V inner,V outer,V curb,V next,int height)
+        {
+            // Retain the diagonal tested by RoadJunction.Clearance even
+            // when the two ends of a tapered corner differ greatly in width.
+            int first=Vertices.Count;
+            for(int j=0;j<=WalkBands;j++)
+            {
+                float fraction=j/(float)WalkBands;
+                float lift=height+(j==0 ? 0 : .11f);
+                Add(V.Lerp(inner,outer,fraction),lift,Sidewalk);
+                Add(V.Lerp(curb,next,fraction),lift,Sidewalk);
+            }
+            for(int j=0;j<WalkBands;j++)
+            {
+                int k=first+j*2;
+                Face(k+2,k,first+1);
+                Face(first+2*WalkBands,k+1,k+3);
             }
         }
 
@@ -323,6 +399,7 @@ namespace Metropolis.Foundation
         {
             int row=Vertices.Count;
             Add(node.Point,node.Level,Asphalt);
+            int previous=row;
             for(int j=1;j<=rings;j++)
             {
                 float t=j/(float)rings;
@@ -330,7 +407,8 @@ namespace Metropolis.Foundation
                 Add(V.Lerp(node.Point,a,t),node.Level,Asphalt);
                 Add(V.Lerp(node.Point,b,t),node.Level,Asphalt);
                 if(j==1) Face(row,k+1,k);
-                else { Face(k-2,k-1,k+1); Face(k-2,k+1,k); }
+                else { Face(previous,previous+1,k+1); Face(previous,k+1,k); }
+                previous=k;
             }
         }
 

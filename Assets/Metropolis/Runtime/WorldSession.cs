@@ -118,12 +118,13 @@ namespace Metropolis.Foundation
 
         void Select(Vector2 uv)
         {
-            if (reviewing || !orbit.Pick(uv,out var point,roads?.Network)) { Command("clear"); return; }
+            if (reviewing) return;
             if (roads!=null && roads.Active)
             {
-                if (!ui.Hidden && !ui.IsModal) ui.ClickRoad(point);
+                if (!ui.Hidden && !ui.IsModal) ui.PointRoad(uv,true);
                 return;
             }
+            if (!orbit.Pick(uv,out var point,roads?.Network)) { Command("clear"); return; }
             point.y = region.Height(point.x,point.z);
             selection = point;
             land.Select(point);

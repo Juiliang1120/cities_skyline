@@ -4,7 +4,7 @@
 |---|---|
 |Current Phase|03 交通模擬，開發中，待 Unity 與 Mac 實機驗收|
 |Approved Phases|00、01、02 均有條件通過。Phase 03 已核准開發|
-|Phase 03|[交通模擬](phases/03.md)，可編輯示範路網、限速尋路、跟車、路口放行與雙語交通選單。初版 Unity Edit Mode 91/91。修正市內憑空發車後只從聯外道路入城，已修正同型直路的跨段排隊空隙。四款車型分三級細節，近景使用 Blender 網格。[斜接路口與折返彎](phases/03.md#斜接路口與折返彎)已修正，雲端核心測試 100/100，含 28 項交通與模型測試。[Mac 六張截圖](VISUAL_REVIEW.md#phase-03--mac-六張截圖複驗)確認跨段車距恢復、近景車模可見且停發後 121 趟全數抵達。待新版 Edit Mode 結果、動態操作與效能複驗。|
+|Phase 03|[交通模擬](phases/03.md)，可編輯示範路網、限速尋路、跟車、路口放行與雙語交通選單。初版 Unity Edit Mode 91/91。修正市內憑空發車後只從聯外道路入城，已修正同型直路的跨段排隊空隙。四款車型分三級細節，近景使用 Blender 網格。[斜接路口與折返彎](phases/03.md#斜接路口與折返彎)與[坡地人行道和游標吸附](phases/03.md#坡地人行道與游標吸附)已修正，雲端核心測試 107/107，含 28 項交通與模型測試。[Mac 六張截圖](VISUAL_REVIEW.md#phase-03--mac-六張截圖複驗)確認跨段車距恢復、近景車模可見且停發後 121 趟全數抵達。待新版 Edit Mode 結果、動態操作與效能複驗。|
 |Phase 02|[道路建造與實機驗收](phases/02.md)，連續鋪設、單段替換及拆除、復原與重做、資訊面板、路基與路口、局部網格更新。雲端核心測試 64/64，含 48 項道路測試。已審查 [Mac 版 11 張截圖](VISUAL_REVIEW.md#mac-獨立版複驗)，確認分段拆除、復原與重做。Unity Edit Mode 77/77。[最終驗收報告](phases/Phase02-acceptance.pdf)|
 |Phase 01|[青嶼灣與字體展示](phases/01.md)、固定時鐘、分頻、相機、Mac 觸控板手勢、地形取樣、雙語 HUD、效能監控。M4 Edit Mode 18/18，含 16 項核心、2 項資源。Phase 00 回歸 10/10。[最終驗收報告](phases/Phase01-acceptance.pdf)|
 |Phase 00|環境盤點、Unity 初始檔案、C# 核心、CLI、雲端數值測試、M4 Editor 與 Player 各 85 筆、Edit Mode 10/10（兩種模式各四批 Worker 重疊峰值均為 9）、三種 Burst Inspector 編譯輸出|
