@@ -176,7 +176,15 @@ namespace Metropolis.Foundation
         }
 
         // RenderMesh submissions expire each frame, even while review captures freeze simulation.
-        void LateUpdate() => vehicles?.Submit();
+        void LateUpdate()
+        {
+            // Also runs after the automated review advances the clock.
+            double seconds=clock.RenderSeconds;
+            var light=new Daylight(seconds);
+            orbit.SetSky(light);
+            land.Animate(seconds,light);
+            vehicles?.Submit();
+        }
 
         void Update()
         {
@@ -188,7 +196,6 @@ namespace Metropolis.Foundation
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             clock.Advance(elapsed);
             stepCost += System.Diagnostics.Stopwatch.GetTimestamp() - start;
-            land.Animate(clock.RenderSeconds);
             ui.Resize();
             float dt = Mathf.Min(.1f,elapsed*.000001f);
 #if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)

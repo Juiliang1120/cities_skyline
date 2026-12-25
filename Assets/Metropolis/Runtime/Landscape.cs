@@ -9,12 +9,12 @@ namespace Metropolis.Foundation
     // One mesh per tile with fixed vertices. Foliage, shadows and shore share the terrain material.
     internal sealed class Landscape : IDisposable
     {
-        static readonly Vector3 Sun = new Vector3(-.58f, .77f, .26f).normalized;
+        public SunShadows Shadows { get; private set; }
         static readonly int Phase = Shader.PropertyToID("_WavePhase");
         readonly List<Mesh> meshes = new List<Mesh>();
         readonly List<Vector3> points = new List<Vector3>();
         readonly List<Color32> colors = new List<Color32>();
-        readonly List<Vector2> data = new List<Vector2>();
+        readonly List<Vector4> data = new List<Vector4>();
         readonly List<int> indices = new List<int>();
         readonly System.Random random = new System.Random(4103);
         readonly RegionMap map;
@@ -22,13 +22,13 @@ namespace Metropolis.Foundation
         {
             public Mesh Mesh;
             public int[] Indices;
-            public V[] Trees;
+            public RoadGeometry.Canopy[] Trees;
             public int X,Z,Visible;
             public Vector3[] Original;
         }
         readonly List<TileData> woodland=new List<TileData>();
         readonly List<RoadPath> nearby=new List<RoadPath>();
-        readonly List<V> locations = new List<V>();
+        readonly List<RoadGeometry.Canopy> locations = new List<RoadGeometry.Canopy>();
         readonly bool roads;
         readonly GameObject parent;
         readonly Material material;
@@ -57,8 +57,8 @@ namespace Metropolis.Foundation
                     pixels[i]=new Color32((byte)rng.Next(256),(byte)rng.Next(256),(byte)rng.Next(256),255);
                 detail.SetPixels32(pixels);
                 detail.Apply(true,true);
-                material.SetTexture("_Detail",detail);
-                material.SetTexture("_BridgeShade",Texture2D.blackTexture);
+                Shadows=new SunShadows(detail);
+                material.SetTexture("_BridgeShade",Shadows.BridgeMask);
                 for (int j = 0; j < RegionMap.Cells; j += RegionMap.Tile)
                 for (int i = 0; i < RegionMap.Cells; i += RegionMap.Tile)
                     MakeTile(i, j);
@@ -74,11 +74,11 @@ namespace Metropolis.Foundation
         static Color Tint(Color c, float light) => new Color(c.r * light, c.g * light, c.b * light);
         float Random01() => (float)random.NextDouble();
 
-        void Add(Vector3 p, Color c, float height, float feature = 0)
+        void Add(Vector3 p, Color c, float height, float feature = 0, Vector3 normal = default)
         {
             points.Add(p);
             colors.Add(c);
-            data.Add(new Vector2(height, feature));
+            data.Add(new Vector4(height,feature,normal.x,normal.z));
         }
 
         void Triangle(int a, int b, int c)
@@ -108,7 +108,7 @@ namespace Metropolis.Foundation
                     if (j == 0 || j == RegionMap.Cells) z *= 5;
                 }
                 int a = points.Count;
-                Add(new Vector3(x, Mathf.Max(0, h), z), ground, h);
+                Add(new Vector3(x, Mathf.Max(0, h), z), ground,h,0,n);
                 if (u < side && v < side)
                 {
                     Triangle(a, a+stride, a+1);
@@ -124,7 +124,6 @@ namespace Metropolis.Foundation
                 if (y < (map.Survey==null ? 4 : 1.7f) || (map.Survey==null && y > 168)) continue;
                 float density=Woodland(x,z);
                 if (density + y*.004f < .38f && Random01() > .035f) continue;
-                if (roads) locations.Add(new V(x,z));
                 Plant(new Vector3(x,y,z));
             }
 
@@ -145,8 +144,7 @@ namespace Metropolis.Foundation
             float beach=map.Survey==null ? (h-.3f)/4 : h/2.2f;
             ground=Color.Lerp(Rgb(map.Survey==null ? 0xb7ac8a : 0x8e896b),ground,
                 Mathf.SmoothStep(0,1,Mathf.Clamp01(beach)));
-            float sun=Mathf.Max(0,Vector3.Dot(n,Sun));
-            return Tint(ground,.49f+.66f*sun);
+            return ground;
         }
 
         // Extend all four edges with actual survey samples. The inner row shares
@@ -166,7 +164,7 @@ namespace Metropolis.Foundation
                     float h=Height(x,z);
                     var n=new Vector3(Height(x-20,z)-Height(x+20,z),40,Height(x,z-20)-Height(x,z+20)).normalized;
                     int k=points.Count;
-                    Add(new Vector3(x,Mathf.Max(0,h),z),Ground(x,z,h,n),h);
+                    Add(new Vector3(x,Mathf.Max(0,h),z),Ground(x,z,h,n),h,0,n);
                     if(i==RegionMap.Cells || j==rows) continue;
                     Triangle(k,k+stride,k+1);
                     Triangle(k+1,k+stride,k+stride+1);
@@ -183,6 +181,7 @@ namespace Metropolis.Foundation
         {
             var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
             meshes.Add(mesh);
+            Shadows.FinishTrees(mesh);
             mesh.SetVertices(points); mesh.SetColors(colors); mesh.SetUVs(0, data);
             mesh.SetTriangles(indices, 0);
             if (editable) woodland.Add(new TileData { Mesh=mesh, Indices=indices.ToArray(),
@@ -197,71 +196,61 @@ namespace Metropolis.Foundation
             renderer.receiveShadows = false;
         }
 
-        // Two irregular crown rings, a triangular trunk and a soft ground shadow.
-        // Keep the stride fixed for fast index-only hiding along edited roads.
-        const int Sectors=6, ShadowStart=2+2*Sectors+6;
-        const int TreeVertices=ShadowStart+1+Sectors, TreeIndices=(5*Sectors+6)*3;
+        // Stagger the lobes at different heights. Keep a fixed stride so edits
+        // can hide one crown and its trunk without touching the neighbouring trees.
+        const int Sectors=7, TreeVertices=2+3*Sectors+6, TreeIndices=(6*Sectors+6)*3;
         void Plant(Vector3 p)
         {
             Trees++;
             float h=6+12*Random01();
             bool pine=Random01()<(p.y>72 ? .7f : .22f);
             float radius=h*(pine ? .19f : .32f);
-            Color crown=Color.Lerp(Rgb(0x1b4339),pine ? Rgb(0x507552) : Rgb(0x839343),Random01());
+            Color crown=Color.Lerp(Rgb(0x204a3c),pine ? Rgb(0x547953) : Rgb(0x839343),Random01());
             float angle=Random01()*6.283185f;
+            var canopy=new RoadGeometry.Canopy(new V(p.x,p.z),h,radius);
+            Shadows.Add(canopy);
+            if(roads) locations.Add(canopy);
             int start=points.Count;
-            Add(p+Vector3.up*h,Tint(crown,1.35f),p.y,1);
-            Add(p+Vector3.up*(h*.16f),Tint(crown,.39f),p.y,1);
+            Add(p+Vector3.up*h,Tint(crown,1.29f),p.y,1);
+            Add(p+Vector3.up*(h*.18f),Tint(crown,.43f),p.y,1);
+            // Keep the same number of random draws per tree as the original map.
             for(int i=0;i<Sectors;i++)
             {
-                Vector3 dir=Direction(i);
-                float light=Vector3.Dot(Sun,dir);
-                float r=radius*(.82f+.32f*Random01());
-                Add(p+dir*r*(pine?.48f:.83f)+Vector3.up*(h*(.68f+.14f*Random01())),
-                    Tint(crown,1.03f+.53f*light+.17f*Random01()),p.y,1);
-                Add(p+dir*r+Vector3.up*(h*((pine?.21f:.34f)+.13f*Random01())),
-                    Tint(crown,.61f+.41f*light),p.y,1);
-                int a=start+2+2*i,b=start+2+2*((i+1)%Sectors);
+                Vector3 top=Direction(i),mid=Direction(i+.43f),low=Direction(i-.08f);
+                float f=Random01(),g=Random01(),k=Random01();
+                float waviness=i<3 ? Random01() : k;
+                float r=radius*(.83f+.33f*f);
+                Add(p+top*r*(pine?.37f:.73f)+Vector3.up*(h*(.69f+.17f*g)),
+                    Tint(crown,1.02f+.19f*k),p.y,1,top*.68f);
+                Add(p+mid*radius*(pine?.79f:1.08f)*(1.14f-.3f*f)+Vector3.up*(h*(.43f+.17f*waviness)),
+                    Tint(crown,.82f+.16f*g),p.y,1,mid*.97f);
+                Add(p+low*r*(pine?1f:.84f)+Vector3.up*(h*((pine?.20f:.29f)+.12f*g)),
+                    Tint(crown,.56f+.13f*f),p.y,1,low*.94f);
+                int a=start+2+3*i,b=start+2+3*((i+1)%Sectors);
                 Triangle(start,b,a); Triangle(a,b,a+1); Triangle(b,b+1,a+1);
-                Triangle(start+1,a+1,b+1);
+                Triangle(a+1,b+1,a+2); Triangle(b+1,b+2,a+2); Triangle(start+1,a+2,b+2);
             }
             int trunk=points.Count;
             for(int i=0;i<3;i++)
             {
-                Vector3 q=p+Direction(2*i)*(.016f*h);
-                Add(q-Vector3.up,Rgb(0x342f26),p.y,1);
-                Add(q+Vector3.up*(h*.42f),Rgb(0x655337),p.y,1);
+                Vector3 q=p+Direction(i*Sectors/3f)*(.016f*h);
+                Add(q-Vector3.up,Rgb(0x342f26),p.y,2);
+                Add(q+Vector3.up*(h*.42f),Rgb(0x655337),p.y,2);
                 int a=trunk+i*2,b=trunk+((i+1)%3)*2;
                 Triangle(a,a+1,b); Triangle(b,a+1,b+1);
             }
-            int shadow=points.Count;
-            Vector3 axis=new Vector3(-Sun.x,0,-Sun.z);
-            Vector3 centre=p+axis*(h*.66f);
-            var baseColor=Ground(p.x,p.z,p.y,Vector3.up);
-            Shade(centre,.29f);
-            for(int i=0;i<Sectors;i++)
-            {
-                Vector3 dir=Direction(i);
-                Shade(centre+dir*radius+axis*(h*.66f*Vector3.Dot(axis.normalized,dir)),.85f);
-                Triangle(shadow,shadow+1+(i+1)%Sectors,shadow+1+i);
-            }
 
-            Vector3 Direction(int i)
+            Vector3 Direction(float i)
             {
                 float theta=angle+i*(Mathf.PI*2/Sectors);
                 return new Vector3(Mathf.Cos(theta),0,Mathf.Sin(theta));
-            }
-            void Shade(Vector3 q,float tint)
-            {
-                q.y=map.Surface(q.x,q.z)+.13f;
-                Add(q,Tint(baseColor,tint),p.y,2);
             }
         }
 
         public void ClearRightsOfWay(RoadNetwork graph)
         {
             map.Grade(graph);
-            ProjectBridges(graph);
+            Shadows.ProjectBridges(map,graph);
             const int ground=RegionMap.Tile*RegionMap.Tile*6, tree=TreeIndices, stride=RegionMap.Tile+1;
             foreach(var tile in woodland)
             {
@@ -279,13 +268,17 @@ namespace Metropolis.Foundation
                 {
                     float h=map.Vertex(tile.X+j%stride,tile.Z+j/stride);
                     Vector3 point=points[j]; point.y=Math.Max(0,h); points[j]=point;
-                    data[j]=new Vector2(h,0);
+                    float x=point.x,z=point.z;
+                    var normal=new Vector3(map.Height(x-8,z)-map.Height(x+8,z),16,
+                        map.Height(x,z-8)-map.Height(x,z+8)).normalized;
+                    data[j]=new Vector4(h,0,normal.x,normal.z);
                 }
                 Trees-=tile.Visible; tile.Visible=0;
                 for(int i=0;i<tile.Trees.Length;i++)
                 {
-                    var p=tile.Trees[i];
+                    var p=tile.Trees[i].Point;
                     if(Covered(p)) continue;
+                    Shadows.Add(tile.Trees[i]);
                     tile.Visible++;
                     for(int j=0;j<tree;j++) indices.Add(tile.Indices[ground+i*tree+j]);
                     float lift=map.Height(p.X,p.Y)-map.NaturalHeight(p.X,p.Y);
@@ -293,63 +286,15 @@ namespace Metropolis.Foundation
                     {
                         int index=stride*stride+i*TreeVertices+j;
                         var v=points[index];
-                        v.y=j>=ShadowStart ? map.Surface(v.x,v.z)+.13f : v.y+lift;
+                        v.y+=lift;
                         points[index]=v;
                     }
                 }
+                Shadows.FinishTrees(tile.Mesh);
                 Trees+=tile.Visible;
                 tile.Mesh.SetVertices(points); tile.Mesh.SetUVs(0,data);
                 tile.Mesh.SetTriangles(indices,0);
             }
-        }
-
-        // A two-metre shadow mask avoids coplanar decals on the water. It is
-        // only uploaded on road edits and shares the terrain's fixed sun.
-        Texture2D shade;
-        byte[] shadowPixels;
-        void ProjectBridges(RoadNetwork graph)
-        {
-            if(!graph.HasBridges)
-            {
-                material.SetTexture("_BridgeShade",Texture2D.blackTexture);
-                return;
-            }
-            const int size=RegionMap.Limit;
-            if(shade==null)
-            {
-                shadowPixels=new byte[size*size];
-                shade=new Texture2D(size,size,TextureFormat.R8,false,true) { wrapMode=TextureWrapMode.Clamp };
-            }
-            else Array.Clear(shadowPixels,0,shadowPixels.Length);
-            foreach(var path in graph.Paths)
-            {
-                float radius=path.Spec.Width*.25f;
-                foreach(var span in path.Bridges)
-                {
-                    for(float s=span.Start;s<span.End;s+=2)
-                    {
-                        V p=path.At(s);
-                        var deck=path.DeckAt(s);
-                        float height=(deck.Height-map.Surface(p.X,p.Y))*deck.Weight+path.Level;
-                        if(height<.2f) continue;
-                        V centre=(p-new V(Sun.x,Sun.z)*(height/Sun.y))*.5f+new V((size-1)*.5f);
-                        int reach=(int)radius+2;
-                        int x0=Math.Max(0,(int)centre.X-reach),x1=Math.Min(size-1,(int)centre.X+reach);
-                        int z0=Math.Max(0,(int)centre.Y-reach),z1=Math.Min(size-1,(int)centre.Y+reach);
-                        for(int z=z0;z<=z1;z++)
-                        for(int x=x0;x<=x1;x++)
-                        {
-                            float edge=radius-V.Distance(centre,new V(x,z));
-                            byte value=(byte)(255*Mathf.Clamp01(.5f+edge*.6f)*Mathf.Clamp01(height*.5f));
-                            int k=z*size+x;
-                            if(shadowPixels[k]<value) shadowPixels[k]=value;
-                        }
-                    }
-                }
-            }
-            shade.SetPixelData(shadowPixels,0);
-            shade.Apply(false,false);
-            material.SetTexture("_BridgeShade",shade);
         }
 
         bool Covered(V point)
@@ -365,7 +310,11 @@ namespace Metropolis.Foundation
             return false;
         }
 
-        public void Animate(double seconds) => material.SetFloat(Phase,(float)(seconds % (Math.PI*20)));
+        public void Animate(double seconds,Daylight light)
+        {
+            Shadows.Animate(seconds,light);
+            material.SetFloat(Phase,(float)(seconds % (Math.PI*20)));
+        }
         public void Select(Vector3 point) => material.SetVector("_Point", new Vector4(point.x,point.z,1,0));
         public void Deselect() => material.SetVector("_Point", Vector4.zero);
         public void Contours(bool on) => material.SetFloat("_Contours",on ? 1 : 0);
@@ -375,7 +324,7 @@ namespace Metropolis.Foundation
             UnityEngine.Object.Destroy(parent);
             foreach (var mesh in meshes) UnityEngine.Object.Destroy(mesh);
             UnityEngine.Object.Destroy(material);
-            UnityEngine.Object.Destroy(shade);
+            Shadows?.Dispose();
             UnityEngine.Object.Destroy(detail);
             UnityEngine.Object.Destroy(Overview);
         }

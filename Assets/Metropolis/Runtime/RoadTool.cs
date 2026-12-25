@@ -92,7 +92,11 @@ namespace Metropolis.Foundation
                 if(all || Network.DirtyBatches.Contains(pair.Key)) pair.Value.Shape.Clear();
             renderer.RenderBatches(Network,Overlay,Destination);
             foreach(var pair in batches)
-                if(all || Network.DirtyBatches.Contains(pair.Key)) pair.Value.Upload();
+                if(all || Network.DirtyBatches.Contains(pair.Key))
+                {
+                    pair.Value.Upload();
+                    pair.Value.CastShadows(land.Shadows);
+                }
         }
 
         public bool Command(string id)

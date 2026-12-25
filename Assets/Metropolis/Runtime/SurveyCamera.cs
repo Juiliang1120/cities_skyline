@@ -28,12 +28,18 @@ namespace Metropolis.Foundation
             camera = view;
             map = region;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color32(194,217,222,255);
+            SetSky(new Daylight(0));
             camera.fieldOfView = 46;
             camera.nearClipPlane = 1;
             camera.farClipPlane = 6800;
             Reset();
             Move(1, true);
+        }
+
+        public void SetSky(Daylight light)
+        {
+            // Match the far limit of AerialPerspective for low viewing angles.
+            camera.backgroundColor=Color.Lerp(new Color32(42,62,86,255),new Color32(194,217,222,255),light.Strength);
         }
 
         public void Reset()

@@ -395,7 +395,7 @@ namespace Metropolis.Foundation
         {
             if (Hidden) return;
             if(trafficOpen) RefreshTraffic();
-            long minute = clock.Tick / SimulationClock.Hz + 480;
+            long minute = clock.Tick / SimulationClock.Hz + Daylight.StartMinute;
             if (displayedMinute != minute)
             {
                 displayedMinute = minute;

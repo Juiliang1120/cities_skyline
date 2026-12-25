@@ -199,9 +199,12 @@ namespace Metropolis.Foundation.Tests
         [Test]
         public void TerrainShaderAndTypefaceResourcesAreAvailable()
         {
-            var shader = Resources.Load<Shader>("Atlas/Coast");
-            Assert.IsNotNull(shader);
-            Assert.IsFalse(ShaderUtil.ShaderHasError(shader),"Coast shader failed to compile");
+            foreach (string name in new[] { "Coast", "CanopyShadow" })
+            {
+                var shader=Resources.Load<Shader>("Atlas/"+name);
+                Assert.IsNotNull(shader,name);
+                Assert.IsFalse(ShaderUtil.ShaderHasError(shader),name+" shader failed to compile");
+            }
             foreach (var weight in new[] { "400","","600","700" })
             {
                 Assert.IsNotNull(Resources.Load<Font>("Fonts/Overpass"+weight));

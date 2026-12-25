@@ -14,6 +14,60 @@ namespace Metropolis.Foundation.Tests
             return p;
         }
         static RoadNetwork Flat() => new RoadNetwork((x,z)=>10);
+        [Test] public void SunMovesAcrossTheStreetAndRepeatsAfterMidnight()
+        {
+            var morning=new Daylight(0);
+            var noon=new Daylight(240);
+            var evening=new Daylight(480);
+            Assert.Greater(morning.Direction.X,0);
+            Assert.Less(evening.Direction.X,0);
+            Assert.Greater(noon.Direction.Y,morning.Direction.Y);
+            Assert.AreEqual(1,noon.Strength);
+            Assert.AreEqual(0,new Daylight(780).Strength);
+            Assert.AreEqual(morning.Direction,new Daylight(1440).Direction);
+            for(int t=0;t<1440;t++)
+            {
+                var a=new Daylight(t);
+                var b=new Daylight(t+1);
+                Assert.Greater(a.Direction.Y,.3f);
+                Assert.AreEqual(1,a.Direction.Length(),.00001);
+                Assert.Less((b.Direction-a.Direction).Length(),.01f);
+                Assert.Less(Math.Abs(b.Strength-a.Strength),.012f);
+            }
+        }
+
+        [TestCase(RoadKind.Street,2)]
+        [TestCase(RoadKind.Boulevard,3)]
+        public void StreetTreesAndShadowsRebuildWithTheirOriginalRows(RoadKind kind,int rows)
+        {
+            var g=Flat();
+            Add(g,kind,new V(150,-130),new V(433,-130));
+            var mesh=new RoadGeometry(new RegionMap());
+            mesh.Render(g,false);
+            var trees=mesh.Canopies.ToArray();
+            var leaves=mesh.Vertices.Where(v=>v.Foliage).ToArray();
+            Assert.AreEqual(20*rows,trees.Length);
+            Assert.AreEqual(20*(rows-2),trees.Count(t=>Math.Abs(t.Point.Y+130)<.1f));
+            Assert.Greater(trees.Max(t=>t.Height)-trees.Min(t=>t.Height),1);
+            Assert.IsTrue(trees.All(t=>t.Radius>2 && t.Radius<2.7f));
+            Assert.Greater(leaves.Length,trees.Length*30);
+            Assert.IsTrue(leaves.All(v=>v.Finish==5 && v.LeafDirection.LengthSquared()<=1));
+            Assert.IsTrue(mesh.Indices.All(i=>i>=0 && i<mesh.Vertices.Count));
+            Assert.IsTrue(g.Remove(g.Edges.Single()));
+            mesh.Clear();
+            mesh.Render(g,false);
+            Assert.AreEqual(0,mesh.Canopies.Count);
+            Assert.IsTrue(g.Undo());
+            mesh.Clear();
+            mesh.Render(g,false);
+            CollectionAssert.AreEqual(trees,mesh.Canopies);
+            CollectionAssert.AreEqual(leaves,mesh.Vertices.Where(v=>v.Foliage).ToArray());
+            Assert.IsTrue(g.Redo());
+            mesh.Clear();
+            mesh.Render(g,false);
+            Assert.AreEqual(0,mesh.Canopies.Count);
+        }
+
         [Test] public void ConstructionCopiesPreviewAndUndoRestoresBudget()
         {
             var g=Flat();
@@ -801,7 +855,9 @@ namespace Metropolis.Foundation.Tests
             }
             Assert.IsTrue(mesh.Indices.All(i=>i>=0 && i<mesh.Vertices.Count));
             Assert.IsTrue(mesh.Vertices.Any(v=>v.Rgb==0x767d7b && v.Y<0));
-            Assert.IsFalse(mesh.Vertices.Any(v=>v.Rgb==0x8c9e59 && map.Height(v.Point.X,v.Point.Y)<0));
+            Assert.IsFalse(mesh.Canopies.Any(c=>map.Height(c.Point.X,c.Point.Y)<0));
+            foreach(var tree in mesh.Canopies)
+                Assert.AreEqual(0,p.DeckAt(380-tree.Point.X).Weight,.001);
             Assert.IsTrue(g.Remove(edge));
             Assert.IsFalse(g.HasBridges);
             Assert.IsTrue(g.Undo() && g.HasBridges && g.Undo());

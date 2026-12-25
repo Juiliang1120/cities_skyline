@@ -9,6 +9,7 @@ Shader "Metropolis/FleetFinish"
             Cull Off
             ZWrite On
             HLSLPROGRAM
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
@@ -44,17 +45,18 @@ Shader "Metropolis/FleetFinish"
             {
                 float3 n = normalize(v.normal);
                 float3 eye = GetWorldSpaceNormalizeViewDir(v.world);
-                float3 sun = normalize(float3(-.52,.83,.37));
+                float3 sun = _AtlasSun.xyz;
                 float sky = smoothstep(-.15,.42,reflect(-eye,n).y);
                 float fresnel = pow(1 - saturate(dot(n,eye)),4);
-                float shine = pow(saturate(dot(reflect(-sun,n),eye)),55);
+                float shine = _AtlasSun.w*pow(saturate(dot(reflect(-sun,n),eye)),55);
                 int kind = (int)round(v.tint.a*255);
                 float3 rgb = kind == 1 ? _Paint.rgb : v.tint.rgb;
-                float3 lit = rgb*(.60+.37*saturate(dot(n,sun))+.09*n.y);
+                float3 lit = rgb*(lerp(.83,.60+.37*saturate(dot(n,sun)),_AtlasSun.w)+.09*n.y);
                 if (kind == 1 || kind == 3)
                     lit += .32*shine + (.04+.17*fresnel)*sky;
                 if (kind == 2)
                     lit = lerp(rgb*.61,float3(.48,.65,.77),sky*(.36+.48*fresnel))+.22*shine;
+                lit *= DayTint()*(1.-.35*ShadeAt(v.world.xz));
                 if (kind == 4)
                     lit = lerp(rgb*.68,float3(1,.25,.18),_Paint.a);
                 if (kind == 5) lit = rgb;

@@ -5,7 +5,7 @@ using V = System.Numerics.Vector2;
 namespace Metropolis.Foundation
 {
     // Geometry in map coordinates; shared by the committed and transient mesh.
-    public sealed class RoadGeometry
+    public sealed partial class RoadGeometry
     {
         public readonly struct Vertex
         {
@@ -14,15 +14,30 @@ namespace Metropolis.Foundation
             public readonly int Rgb;
             public readonly byte Alpha;
             internal readonly int Plane;
+            public readonly V LeafDirection;
+            public readonly bool Foliage;
             public Vertex(V point,float y,int rgb,byte alpha,int plane=-1)
-            { Point=point; Y=y; Rgb=rgb; Alpha=alpha; Plane=plane; }
+            {
+                Point=point; Y=y; Rgb=rgb; Alpha=alpha; Plane=plane;
+                LeafDirection=default; Foliage=false;
+            }
+            internal Vertex(V point,float y,int rgb,V direction) : this(point,y,rgb,255)
+            {
+                LeafDirection=direction; Foliage=true;
+            }
+
+            // Small material index for the shared road draw. Guides and the
+            // network overlay keep their display colours independently of light.
+            public int Finish => Foliage ? 5 : Alpha<255 || Rgb==0x9fffe0 ? 0 :
+                Rgb==Asphalt ? 1 : Rgb==Sidewalk ? 2 : Rgb==0x80a361 ? 3 :
+                Rgb==Stripe || Rgb==0xf5cd80 ? 4 : 6;
         }
         public readonly List<Vertex> Vertices = new List<Vertex>();
         public readonly List<int> Indices = new List<int>();
         readonly RegionMap map;
         const int Asphalt=0x555e63, Sidewalk=0xc9c8bb, Stripe=0xf5f2df, Sky=0xc3f4ff;
         public RoadGeometry(RegionMap terrain) => map=terrain;
-        public void Clear() { Vertices.Clear(); Indices.Clear(); }
+        public void Clear() { Vertices.Clear(); Indices.Clear(); Canopies.Clear(); }
         static V Normal(V d) => new V(-d.Y,d.X);
         void Add(V p,float lift,int color,byte opacity=255,DeckSample deck=default)
         {
@@ -204,30 +219,6 @@ namespace Metropolis.Foundation
         }
 
         static readonly int[] Sides={-1,1};
-        void Tree(V p,float level)
-        {
-            float ground=map.Surface(p.X,p.Y)+level+.36f;
-            int k=Vertices.Count;
-            Vertices.Add(new Vertex(p,ground+6.3f,0x8c9e59,255));
-            Vertices.Add(new Vertex(p,ground+2,0x273f32,255));
-            for(int i=0;i<6;i++)
-            {
-                V dir=Unit(i*MathF.PI/3);
-                Vertices.Add(new Vertex(p+dir*1.51f,ground+5.3f,dir.X<0?0x728c4a:0x496d44,255));
-                Vertices.Add(new Vertex(p+dir*1.8f,ground+3.4f,dir.X<0?0x4c693c:0x274d3b,255));
-                int n=k+2+2*i,m=k+2+2*((i+1)%6);
-                Triangle(k,n,m); Triangle(n,m,n+1); Triangle(n+1,m,m+1); Triangle(k+1,m+1,n+1);
-            }
-            for(int i=0;i<3;i++)
-            {
-                V q=p+Unit(i*MathF.PI*2/3)*.16f;
-                Vertices.Add(new Vertex(q,ground-.12f,0x41382f,255));
-                Vertices.Add(new Vertex(q,ground+2.5f,0x594735,255));
-                int n=k+14+2*i,m=k+14+2*((i+1)%3);
-                Triangle(n,m,n+1); Triangle(n+1,m,m+1);
-            }
-        }
-
         void Surface(RoadKind kind,RoadNode from,RoadNode to,bool closed,bool overlay)
         {
             var spec=RoadSpec.Get(kind);
@@ -312,7 +303,7 @@ namespace Metropolis.Foundation
                 while(next<travelled+step && next<total-3)
                 {
                     if(ribbon[i].Deck.Weight==0 && ribbon[i-1].Deck.Weight==0)
-                        Tree(V.Lerp(previous,p,(next-travelled)/step),level);
+                        Tree(V.Lerp(previous,p,(next-travelled)/step),level,true);
                     next+=spacing;
                 }
                 travelled+=step;
@@ -554,8 +545,10 @@ namespace Metropolis.Foundation
                 target.Surface(path.Kind,start,node,loop,overlay);
             }
 
-            foreach(var node in graph.Nodes)
+            var nodes=graph.Nodes;
+            for(int i=0;i<nodes.Count;i++)
             {
+                var node=nodes[i];
                 bool junction=node.Degree>1 && !joins.ContainsKey(node);
                 if(!overlay && !junction) continue;
                 var target=destination==null?this:destination(RoadNetwork.Batch(node.Point));

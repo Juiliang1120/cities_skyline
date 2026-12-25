@@ -11,6 +11,8 @@ namespace Metropolis.Foundation
         readonly Material material;
         readonly GameObject root;
         readonly List<Vector3> vertices=new List<Vector3>();
+        readonly List<Vector3> surface=new List<Vector3>();
+        readonly bool preview,traffic;
         readonly List<Color32> colors=new List<Color32>();
         public readonly RoadGeometry Shape;
 
@@ -18,6 +20,8 @@ namespace Metropolis.Foundation
         {
             var shader=Resources.Load<Shader>("Atlas/Road");
             if(!shader || !shader.isSupported) throw new InvalidOperationException("Road shader unavailable");
+            this.preview=preview;
+            this.traffic=traffic;
             Shape=new RoadGeometry(map);
             material=new Material(shader) { renderQueue=traffic?3002:preview?3001:3000 };
             root=new GameObject(traffic?"Traffic":preview?"Road preview":"Road network");
@@ -33,15 +37,23 @@ namespace Metropolis.Foundation
         public void Clear() { Shape.Clear(); mesh.Clear(); }
         public void Upload()
         {
-            vertices.Clear(); colors.Clear();
+            vertices.Clear(); colors.Clear(); surface.Clear();
             foreach(var v in Shape.Vertices)
             {
                 vertices.Add(new Vector3(v.Point.X,v.Y,v.Point.Y));
+                int finish=preview ? 0 : traffic ? (v.Alpha==255 ? 7 : 0) : v.Finish;
+                surface.Add(new Vector3(finish,v.LeafDirection.X,v.LeafDirection.Y));
                 colors.Add(new Color32((byte)(v.Rgb>>16),(byte)(v.Rgb>>8),(byte)v.Rgb,v.Alpha));
             }
             mesh.Clear();
-            mesh.SetVertices(vertices); mesh.SetColors(colors);
+            mesh.SetVertices(vertices); mesh.SetColors(colors); mesh.SetUVs(0,surface);
             mesh.SetTriangles(Shape.Indices,0);
+        }
+
+        public void CastShadows(SunShadows shadows)
+        {
+            foreach(var crown in Shape.Canopies) shadows.Add(crown);
+            shadows.FinishTrees(mesh);
         }
 
         public void Dispose()

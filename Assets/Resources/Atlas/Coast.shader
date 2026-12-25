@@ -8,21 +8,20 @@ Shader "Metropolis/Coast"
             Tags { "LightMode"="SRPDefaultUnlit" }
             Cull Back
             HLSLPROGRAM
+            #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             #include "Atmosphere.hlsl"
-            TEXTURE2D(_Detail);
-            SAMPLER(sampler_Detail);
             TEXTURE2D(_BridgeShade);
             SAMPLER(sampler_BridgeShade);
             CBUFFER_START(UnityPerMaterial)
                 float4 _Point;
                 float _WavePhase, _Contours;
             CBUFFER_END
-            struct InputVertex { float3 pos : POSITION; float4 tint : COLOR; float2 data : TEXCOORD0; };
-            struct Raster { float4 clipPos : SV_POSITION; float3 world : TEXCOORD0; float3 tint : COLOR; float2 data : TEXCOORD1; };
+            struct InputVertex { float3 pos : POSITION; float4 tint : COLOR; float4 data : TEXCOORD0; };
+            struct Raster { float4 clipPos : SV_POSITION; float3 world : TEXCOORD0; float3 tint : COLOR; float4 data : TEXCOORD1; };
             Raster Vert(InputVertex v)
             {
                 Raster o;
@@ -31,11 +30,6 @@ Shader "Metropolis/Coast"
                 o.tint = v.tint.rgb;
                 o.data = v.data;
                 return o;
-            }
-            // World-space filtered noise stays registered across tiles and zoom levels.
-            float3 Detail(float2 uv)
-            {
-                return SAMPLE_TEXTURE2D(_Detail,sampler_Detail,uv/256.).rgb-.5;
             }
             half4 Frag(Raster i) : SV_Target
             {
@@ -59,12 +53,13 @@ Shader "Metropolis/Coast"
                         float3 n = normalize(float3(slope.x,1.,slope.y));
                         float3 view = normalize(_WorldSpaceCameraPos-i.world);
                         float fresnel = pow(1.-saturate(dot(n,view)),3.);
-                        float shine = pow(saturate(dot(reflect(-view,n),float3(-.58,.77,.26))),68.);
+                        float shine = pow(saturate(dot(reflect(-view,n),_AtlasSun.xyz)),68.);
                         float shore = exp(min(0.,h)*.28);
                         rgb = lerp(float3(.095,.205,.26),float3(.285,.43,.435),shore);
                         rgb = lerp(rgb,float3(.71,.8,.84),.13+.55*fresnel);
-                        rgb += .12*waves.z+.09*chop.z+.045*grain.z+.045*fieldNoise.z+.39*shine;
+                        rgb += .12*waves.z+.09*chop.z+.045*grain.z+.045*fieldNoise.z+.39*shine*_AtlasSun.w;
                         rgb = lerp(rgb,float3(.73,.77,.68),.44*smoothstep(-.45,0.,h+.14*waves.x));
+                        rgb*=DayTint();
                     }
                     else
                     {
@@ -72,23 +67,20 @@ Shader "Metropolis/Coast"
                         float moisture = fieldNoise.r*.09+grain.g*.06;
                         rgb += float3(.93,.84,.49)*moisture+.07*blades.b;
                         rgb *= 1.+.09*fieldNoise.z+.13*grain.r+.08*blades.r;
+                        rgb*=Sunlight(Upward(i.data.zw),ShadeAt(p));
                         float contour = abs(frac(h*.1+.5)-.5);
                         rgb *= 1 - _Contours*.36*(1-smoothstep(0.,max(.022,fwidth(h)*.1),contour));
                     }
-                    float shade = SAMPLE_TEXTURE2D(_BridgeShade,sampler_BridgeShade,p/2048.+.5).r;
-                    rgb *= 1.-.48*shade*step(max(abs(p.x),abs(p.y)),1024.);
+                    float shade = SAMPLE_TEXTURE2D(_BridgeShade,sampler_BridgeShade,p/3072.+.5).r;
+                    rgb *= 1.-.48*shade*_AtlasSun.w;
                     float d = length(p-_Point.xy);
                     float w = max(.28,fwidth(d));
                     float radius = max(6.,dist*.012);
                     float band = 1-smoothstep(w,2*w,abs(d-radius));
                     rgb = lerp(rgb,float3(1.,.86,.48),_Point.z*max(band,1-smoothstep(w,2*w,d)));
                 }
-                else if (i.data.y < 1.5)
-                {
-                    float3 leaves = Detail(p*1.9+i.world.y*float2(.47,-.75));
-                    rgb *= 1.+.48*leaves.r+.23*grain.g;
-                    rgb += .07*leaves.g;
-                }
+                else if (i.data.y < 1.5) rgb=Leaves(rgb,i.world,i.data.zw);
+                else rgb*=DayTint();
                 rgb = AerialPerspective(rgb,dist);
                 #ifndef UNITY_COLORSPACE_GAMMA
                     rgb = SRGBToLinear(saturate(rgb));
