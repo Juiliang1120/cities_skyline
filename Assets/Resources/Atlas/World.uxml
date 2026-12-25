@@ -62,7 +62,32 @@
           <ui:Label name="sheetTitle" class="title grow"/>
           <ui:Button name="close" class="number square" text="×"/>
         </ui:VisualElement>
+        <ui:VisualElement name="mapList">
+          <ui:VisualElement class="row mapCards">
+            <ui:Button name="jade" class="mapCard">
+              <ui:VisualElement name="jadePreview" class="mapPreview" picking-mode="Ignore"/>
+              <ui:Label name="jadeName" class="heading" picking-mode="Ignore"/>
+              <ui:Label name="jadeStatus" class="accent" picking-mode="Ignore"/>
+            </ui:Button>
+            <ui:Button name="tamsui" class="mapCard">
+              <ui:VisualElement name="tamsuiPreview" class="mapPreview" picking-mode="Ignore"/>
+              <ui:Label name="tamsuiName" class="heading" picking-mode="Ignore"/>
+              <ui:Label name="tamsuiStatus" class="accent" picking-mode="Ignore"/>
+            </ui:Button>
+            <ui:Button name="keelung" class="mapCard">
+              <ui:VisualElement name="keelungPreview" class="mapPreview" picking-mode="Ignore"/>
+              <ui:Label name="keelungName" class="heading" picking-mode="Ignore"/>
+              <ui:Label name="keelungStatus" class="accent" picking-mode="Ignore"/>
+            </ui:Button>
+          </ui:VisualElement>
+          <ui:Label name="mapNotice" class="body"/>
+          <ui:Label name="mapCredit" class="muted caption"/>
+        </ui:VisualElement>
         <ui:VisualElement name="preferences">
+          <ui:VisualElement name="mapSetting" class="row setting">
+            <ui:Label name="mapSettingTitle" class="heading grow"/>
+            <ui:Button name="mapSettings"/>
+          </ui:VisualElement>
           <ui:VisualElement class="row setting">
             <ui:Label name="scaleLabel" class="grow"/>
             <ui:Button name="smaller" text="−" class="number square"/>

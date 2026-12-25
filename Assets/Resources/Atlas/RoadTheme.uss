@@ -34,7 +34,31 @@
 #dock #layers { position: relative; top: auto; left: auto; justify-content: flex-end; }
 .art { width: 18px; height: 18px; flex-shrink: 0; -unity-background-scale-mode: scale-to-fit; }
 #markArt { width: 32px; height: 24px; margin-right: 10px; }
-#place { margin-right: 18px; font-size: 13px; }
+#place { font-size: 13px; }
+#world #dock #maps { padding: 0 6px; margin-left: 0; }
+#world #dock #maps:disabled { opacity: 1; }
+#mapChevron {
+    width: 7px; height: 7px; margin: 0 4px 4px 10px;
+    border-right-width: 2px; border-bottom-width: 2px;
+    border-right-color: var(--accent); border-bottom-color: var(--accent);
+    rotate: 45deg;
+}
+#world.roads #sheet.atlas { width: 736px; background-color: rgba(14,23,31,.97); }
+.mapCards { margin: 16px 0 20px; justify-content: space-between; }
+#world.roads #mapList .mapCard {
+    flex-direction: column; align-items: flex-start; justify-content: flex-start;
+    width: 222px; height: 224px; padding: 8px; margin: 0;
+    border-width: 1px; border-color: var(--edge); border-radius: 6px;
+}
+#world.roads #mapList .mapCard:hover { border-color: var(--accent); }
+#world.roads #mapList .mapCard.chosen {
+    opacity: 1; border-color: var(--success); background-color: rgba(61,133,110,.16);
+}
+#world.roads #mapList .mapCard.chosen .accent { color: var(--success); }
+.mapPreview { width: 204px; height: 136px; border-radius: 4px; }
+#mapList .heading { margin: 12px 4px 4px; }
+#mapList .accent { margin: 0 4px; font-size: 14px; }
+#mapCredit { margin-top: 8px; }
 #world #dock .utility { width: 32px; }
 #world #dock .category { width: 90px; }
 #dock .category .art { width: 22px; height: 22px; margin-right: 6px; }
@@ -88,7 +112,7 @@
 #segmentProfile { width: 220px; height: 52px; -unity-background-scale-mode: scale-to-fit; }
 #world #dock #upgrade { width: 54px; }
 #world #dock #town Button:disabled { opacity: .34; }
-#world.compact #dock #place { margin-right: 8px; }
+#world.compact #dock #maps { padding: 0 2px; }
 #world.compact #dock #markArt { margin-right: 5px; }
 #trafficTray {
     height: 42px;

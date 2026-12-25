@@ -16,9 +16,12 @@ namespace Metropolis.Foundation
         TrafficSimulation flow;
         TrafficMesh vehicles;
         RoadTool roads;
-        readonly SimulationClock clock = new SimulationClock();
-        readonly TickScheduler scheduler = new TickScheduler();
-        GameObject rig;
+        SimulationClock clock;
+        MapMenu maps;
+        CityRun city;
+        CityMap? pending;
+        int requestedFrame;
+        GameObject world,rig;
         PanelSettings panel;
         Landscape land;
         RegionMap region;
@@ -40,58 +43,12 @@ namespace Metropolis.Foundation
             {
                 priorFrameRate = Application.targetFrameRate;
                 Application.targetFrameRate = 60;
-                selection = null;
-                lines = false;
-                frames = 0;
-                stepCost = 0;
-                history.Clear();
-                rig = new GameObject("Survey rig");
-                rig.transform.SetParent(transform,false);
-                rig.SetActive(false);
-                if(taipei)
-                {
-                    var grid=Resources.Load<TextAsset>("Atlas/Taipei");
-                    if(!grid) throw new InvalidOperationException("Taipei elevation grid unavailable.");
-                    region=new RegionMap(new TaipeiTerrain(grid.bytes));
-                }
-                else region = new RegionMap();
-                bool editable=construction || traffic;
-                land = new Landscape(transform,region,editable);
-                if(editable) roads=new RoadTool(transform,region,land,traffic);
-                if(traffic)
-                {
-                    roads.BuildTrafficExample();
-                    flow=new TrafficSimulation(roads.Network);
-                    vehicles=new TrafficMesh(transform,region);
-                    scheduler.EveryTick+=StepTraffic;
-                }
-                orbit = new SurveyCamera(rig.AddComponent<Camera>(),region);
-                // PanelSettings checks its theme during OnEnable, before CreateInstance returns.
-                var template = Resources.Load<PanelSettings>("Atlas/WorldPanel");
-                if (!template || !template.themeStyleSheet)
-                    throw new InvalidOperationException("WorldPanel requires the Atlas runtime theme.");
-                panel = Instantiate(template);
-                var document = rig.AddComponent<UIDocument>();
-                document.panelSettings = panel;
-                rig.SetActive(true);
-                command = Command;
+                command=Command;
 #if UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
                 MacGestures.Start();
 #endif
-                ui = new AtlasHud(document,orbit,land.Overview,command,Select,roads,roadArt,flow,taipei);
-                if(traffic) TrafficView(!taipei);
-                else if (construction)
-                {
-                    orbit.Focus(300,-80);
-                    orbit.Zoom(-.28f);
-                    orbit.Move(1,true);
-                }
-                clock.Stepped += scheduler.Dispatch;
-                if (typography) ui.Modal("type");
-                ui.Buttons(clock,lines);
-                ui.Refresh(clock,string.Empty);
-                previous = sampleTime = Now;
-                sampleTick = clock.Tick;
+                if(traffic) maps=new MapMenu();
+                Mount(maps?.Atlas.Open(taipei ? CityMap.Keelung : CityMap.JadeInlet));
                 if(traffic && Array.IndexOf(Environment.GetCommandLineArgs(),"-trafficReview")>=0)
                     StartCoroutine(ReviewTraffic());
                 else if (!traffic && construction && Array.IndexOf(Environment.GetCommandLineArgs(),"-roadsReview")>=0)
@@ -104,14 +61,89 @@ namespace Metropolis.Foundation
             }
         }
 
-        void StepTraffic(long tick) => flow.Step();
+        void Mount(CityRun next,AtlasHud prior=null)
+        {
+            city=next;
+            selection=null;
+            lines=false;
+            frames=0;
+            stepCost=0;
+            history.Clear();
+            region=city?.Terrain ?? new RegionMap();
+            clock=city?.Clock ?? new SimulationClock();
+            flow=city?.Traffic;
+            world=new GameObject("Active city");
+            world.transform.SetParent(transform,false);
+            rig=new GameObject("Survey rig");
+            rig.transform.SetParent(world.transform,false);
+            rig.SetActive(false);
+            bool editable=construction || traffic;
+            land=new Landscape(world.transform,region,editable);
+            if(editable) roads=new RoadTool(world.transform,region,land,city?.Roads);
+            if(traffic)
+            {
+                roads.RestoreNetwork();
+                vehicles=new TrafficMesh(world.transform,region);
+            }
+            orbit=new SurveyCamera(rig.AddComponent<Camera>(),region);
+            var template=Resources.Load<PanelSettings>("Atlas/WorldPanel");
+            if(!template || !template.themeStyleSheet)
+                throw new InvalidOperationException("WorldPanel requires the Atlas runtime theme.");
+            panel=Instantiate(template);
+            var document=rig.AddComponent<UIDocument>();
+            document.panelSettings=panel;
+            rig.SetActive(true);
+            if(traffic && !maps.RestoreView(city.Id,orbit))
+                TrafficView(city.Id==CityMap.JadeInlet);
+            else if(!traffic && construction)
+            {
+                orbit.Focus(300,-80);
+                orbit.Zoom(-.28f);
+                orbit.Move(1,true);
+            }
+            ui=new AtlasHud(document,orbit,land.Overview,command,Select,roads,roadArt,city,maps,prior);
+            if(typography) ui.Modal("type");
+            ui.Buttons(clock,lines);
+            ui.Refresh(clock,string.Empty);
+            vehicles?.Draw(flow,(float)clock.Alpha,orbit.Eye);
+            previous=sampleTime=Now;
+            sampleTick=clock.Tick;
+        }
+
+        // Switch outside the UI Toolkit click callback. Keep the old simulation
+        // intact until the requested grid and road example have been validated.
+        void SwitchCity(CityMap id)
+        {
+            pending=null;
+            var prior=ui;
+            var old=city;
+            try
+            {
+                var next=maps.Atlas.Open(id);
+                maps.SaveView(old.Id,orbit);
+                Unmount();
+                Mount(next,prior);
+            }
+            catch(Exception error)
+            {
+                Debug.LogException(error);
+                if(ui!=prior)
+                {
+                    Unmount();
+                    Mount(old,prior);
+                }
+                ui.Modal("maps");
+                ui.MapError();
+                previous=Now;
+            }
+        }
 
         void TrafficView(bool entrance=false)
         {
             orbit.Reset();
-            if(taipei)
+            if(city.Id!=CityMap.JadeInlet)
             {
-                orbit.Focus(0,-200);
+                orbit.Focus(0,city.Id==CityMap.Tamsui ? 0 : -200);
                 orbit.Zoom(.42f);
                 orbit.Drag(new Vector2(-18/.27f,-12/.22f),Screen.height,true);
                 orbit.Move(1,true);
@@ -133,7 +165,7 @@ namespace Metropolis.Foundation
 
         void Select(Vector2 uv)
         {
-            if (reviewing) return;
+            if (reviewing || ui.IsModal || pending.HasValue) return;
             if (roads!=null && roads.Active)
             {
                 if (!ui.Hidden && !ui.IsModal) ui.PointRoad(uv,true);
@@ -148,7 +180,23 @@ namespace Metropolis.Foundation
 
         void Command(string id)
         {
-            if (reviewing) return;
+            if (reviewing || pending.HasValue) return;
+            if(ui.ChoosingMap && MapMenu.TryTarget(id,out var destination))
+            {
+                if(destination!=city.Id)
+                {
+                    pending=destination;
+                    requestedFrame=Time.frameCount;
+                    ui.MapLoading(destination);
+                }
+                return;
+            }
+            if(id=="maps" || id=="mapSettings")
+            {
+                if(traffic) ui.Modal("maps");
+                return;
+            }
+            if(ui.ChoosingMap && id!="close" && id!="escape") return;
             if (ui.RoadCommand(id))
             {
                 if(roads.Active && selection.HasValue) { selection=null; land.Deselect(); ui.Selection(null); }
@@ -189,12 +237,17 @@ namespace Metropolis.Foundation
         void Update()
         {
             if (reviewing) { ui.Resize(); return; }
+            if(pending.HasValue)
+            {
+                if(Time.frameCount!=requestedFrame) SwitchCity(pending.Value);
+                return;
+            }
             long now = Now;
             long elapsed = Math.Max(0,now-previous);
             previous = now;
             history.Record(elapsed);
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
-            clock.Advance(elapsed);
+            if(!ui.ChoosingMap) clock.Advance(elapsed);
             stepCost += System.Diagnostics.Stopwatch.GetTimestamp() - start;
             ui.Resize();
             float dt = Mathf.Min(.1f,elapsed*.000001f);
@@ -250,10 +303,16 @@ namespace Metropolis.Foundation
             StopAllCoroutines();
             reviewing = false;
             Application.targetFrameRate = priorFrameRate;
-            clock.Stepped -= scheduler.Dispatch;
-            if (rig) { rig.SetActive(false); Destroy(rig); }
-            if (panel) Destroy(panel);
-            scheduler.EveryTick-=StepTraffic;
+            pending=null;
+            Unmount();
+            maps?.Dispose();
+            maps=null;
+        }
+
+        void Unmount()
+        {
+            if(world) world.SetActive(false);
+            if(panel) Destroy(panel);
             vehicles?.Dispose(); vehicles=null; flow=null;
             roads?.Dispose(); roads=null;
             land?.Dispose();
@@ -261,6 +320,11 @@ namespace Metropolis.Foundation
             region = null;
             ui = null;
             orbit = null;
+            if(world) Destroy(world);
+            world=rig=null;
+            panel=null;
+            city=null;
+            clock=null;
         }
     }
 }

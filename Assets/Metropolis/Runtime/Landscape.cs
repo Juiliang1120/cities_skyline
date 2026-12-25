@@ -95,9 +95,9 @@ namespace Metropolis.Foundation
             {
                 int i = left + u, j = bottom + v;
                 float x = i * RegionMap.Pitch - RegionMap.Half, z = j * RegionMap.Pitch - RegionMap.Half;
-                float h = map.Vertex(i, j);
-                var n = new Vector3(map.Height(x-8, z) - map.Height(x+8, z), 16,
-                    map.Height(x, z-8) - map.Height(x, z+8)).normalized;
+                float h = map.NaturalHeight(x,z);
+                var n = new Vector3(map.NaturalHeight(x-8, z) - map.NaturalHeight(x+8, z), 16,
+                    map.NaturalHeight(x, z-8) - map.NaturalHeight(x, z+8)).normalized;
                 Color ground=Ground(x,z,h,n);
                 if (i % 2 == 0 && j % 2 == 0 && u < side && v < side)
                     Overview.SetPixel(i/2, j/2, h <= 0 ? Color.Lerp(Rgb(0x264857), Rgb(0x729089), 1+h/9) : ground);
@@ -120,7 +120,7 @@ namespace Metropolis.Foundation
             {
                 float x = (left + Random01()*side)*RegionMap.Pitch - RegionMap.Half;
                 float z = (bottom + Random01()*side)*RegionMap.Pitch - RegionMap.Half;
-                float y = map.Height(x,z);
+                float y = map.NaturalHeight(x,z);
                 if (y < (map.Survey==null ? 4 : 1.7f) || (map.Survey==null && y > 168)) continue;
                 float density=Woodland(x,z);
                 if (density + y*.004f < .38f && Random01() > .035f) continue;
@@ -247,16 +247,16 @@ namespace Metropolis.Foundation
             }
         }
 
-        public void ClearRightsOfWay(RoadNetwork graph)
+        public void ClearRightsOfWay(RoadNetwork graph,bool full=false)
         {
-            map.Grade(graph);
+            map.Grade(graph,full);
             Shadows.ProjectBridges(map,graph);
             const int ground=RegionMap.Tile*RegionMap.Tile*6, tree=TreeIndices, stride=RegionMap.Tile+1;
             foreach(var tile in woodland)
             {
                 V lo=new V(tile.X,tile.Z)*RegionMap.Pitch-new V(RegionMap.Half);
                 V hi=lo+new V(RegionMap.Tile*RegionMap.Pitch);
-                if(!graph.Affected(lo,hi,24)) continue;
+                if(!full && !graph.Affected(lo,hi,24)) continue;
                 nearby.Clear();
                 foreach(var path in graph.Paths)
                     if(path.Max.X>=lo.X-20 && path.Max.Y>=lo.Y-20 && path.Min.X<=hi.X+20 && path.Min.Y<=hi.Y+20)

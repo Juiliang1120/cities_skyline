@@ -61,6 +61,23 @@ namespace Metropolis.Foundation
                 if(flow.Count!=0) throw new InvalidOperationException("Queue did not drain");
                 yield return Capture(folder,"03-drained");
                 ui.RoadCommand("flowNormal");
+                var jade=city;
+                long tick=clock.Tick;
+                var view=orbit.View;
+                ui.Modal("maps");
+                yield return Capture(folder,"04-maps");
+                SwitchCity(CityMap.Tamsui);
+                if(city.Id!=CityMap.Tamsui || flow.EntranceCount!=4)
+                    throw new InvalidOperationException("Missing Tamsui crossing");
+                yield return Capture(folder,"05-tamsui");
+                SwitchCity(CityMap.Keelung);
+                if(city.Id!=CityMap.Keelung || flow.EntranceCount!=3)
+                    throw new InvalidOperationException("Missing Keelung network");
+                yield return Capture(folder,"06-keelung");
+                SwitchCity(CityMap.JadeInlet);
+                if(city!=jade || clock.Tick!=tick || !orbit.View.Equals(view))
+                    throw new InvalidOperationException("Failed to resume Jade Inlet");
+                yield return Capture(folder,"07-resumed");
                 Debug.Log("Traffic review captured: "+folder);
                 Application.OpenURL(new Uri(folder+Path.DirectorySeparatorChar).AbsoluteUri);
             }

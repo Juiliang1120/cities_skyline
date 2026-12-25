@@ -12,7 +12,7 @@
 
 ## Phase 03 · 交通模擬（開發中）
 
-**Metropolis → Phase 03 → Open Taipei** 開啟[臺北基隆河大彎](docs/TAIPEI.md)，使用內政部 2025 年版 20 公尺 DTM。選 **Build Mac Taipei** 建置獨立版。
+**Metropolis → Phase 03 → Build Mac Traffic** 將青嶼灣、臺北・淡水河、臺北・基隆河大彎包在同一個 `Builds/macOS/MetropolisTraffic.app`。點左下角地名或「設定 → 切換地圖」，再選地形縮圖。切回時會接續本次遊戲的進度，退出 App 後會重置。[地圖操作、2025 年圖資與淡水河離線預覽](docs/TAIPEI.md)
 
 **[自動跨河橋與地景](docs/phases/03.md#自動跨河橋與地景)**　選任一道路，從陸地拉到對岸即可預覽橋長與總價。橋段按一般道路的 3 倍計價。[臺北離線預覽](docs/screenshots/phase03-bridge-river.jpg) · [青嶼灣離線預覽](docs/screenshots/phase03-bridge-jade.jpg)
 
@@ -20,7 +20,7 @@
 
 1. 在 Unity 停止播放，選 **Metropolis → Phase 03 → Open Traffic**，按 Play。鏡頭從東側入口開始，按重設視角可回到市區路口。測試車只從連到地圖邊界的路端駛入。原本的 Roads 場景仍從空白路網開始。
 2. 開啟「吸附」，從陸地垂直鋪到邊界虛線。點底部「交通」可切換測試車流，查看入口、在途車輛、均速、排隊和抵達數。「停發」會讓車輛跑完現有行程。成功編輯道路後會重新開始測試車流。
-3. **Metropolis → Phase 03 → Build and Review Mac** 會建置並啟動獨立版，拍攝入口、路網、路口、車隊近景、跨段排隊與排空後的六張畫面。詳見[試玩、量測與實機驗收](docs/phases/03.md)。
+3. **Metropolis → Phase 03 → Build and Review Mac** 會建置並啟動獨立版，拍攝原有六張交通畫面，接著拍攝選單、淡水河、基隆河大彎和返回青嶼灣的畫面。詳見[試玩、量測與實機驗收](docs/phases/03.md)。
 
 ## Phase 02 · 青嶼灣道路建造
 

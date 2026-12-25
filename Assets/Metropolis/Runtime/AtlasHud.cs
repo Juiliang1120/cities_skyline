@@ -16,7 +16,6 @@ namespace Metropolis.Foundation
         readonly Action<string> command;
         readonly SurveyCamera orbit;
         readonly Action<Vector2> pick;
-        readonly bool taipei;
         bool chinese, dragging, rotating;
         Vector2 origin, last;
         int pointer = -1;
@@ -38,10 +37,10 @@ namespace Metropolis.Foundation
         void Show(string id, bool visible) => root.Q(id).style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         void Active(string id, bool value) => tools[id].EnableInClassList("chosen",value);
 
-        public AtlasHud(UIDocument doc, SurveyCamera camera, Texture2D mini, Action<string> send, Action<Vector2> select, RoadTool editor, RoadArt icons, TrafficSimulation simulation=null, bool taipei=false)
+        public AtlasHud(UIDocument doc, SurveyCamera camera, Texture2D mini, Action<string> send, Action<Vector2> select, RoadTool editor, RoadArt icons, CityRun city, MapMenu maps, AtlasHud prior)
         {
-            this.taipei=taipei;
-            roads=editor; art=icons; flow=simulation;
+            this.city=city; this.maps=maps;
+            roads=editor; art=icons; flow=city?.Traffic;
             command = send;
             orbit = camera;
             pick = select;
@@ -54,6 +53,13 @@ namespace Metropolis.Foundation
             if(roads!=null) InstallDock();
             chinese = Application.systemLanguage == SystemLanguage.ChineseTraditional ||
                 Application.systemLanguage == SystemLanguage.Chinese;
+            if(prior!=null)
+            {
+                chinese=prior.chinese;
+                scale=prior.scale;
+                orbit.Sensitivity=prior.orbit.Sensitivity;
+                orbit.ReducedMotion=prior.orbit.ReducedMotion;
+            }
             foreach (var label in root.Query<Label>().ToList())
                 if (!string.IsNullOrEmpty(label.name)) labels.Add(label.name,label);
             foreach (var button in root.Query<Button>().ToList())
@@ -92,6 +98,7 @@ namespace Metropolis.Foundation
             else BindRoadControls();
             Modal(null);
             Localize();
+            if(prior!=null && prior.Stats) Handle("stats");
             Resize();
         }
 
@@ -183,13 +190,7 @@ namespace Metropolis.Foundation
         void Localize()
         {
             root.EnableInClassList("traditional",chinese);
-            if(taipei)
-            {
-                Text("place","Taipei","臺北");
-                labels["place"].tooltip=L("Keelung River · MOI Taiwan 20 m DTM (2025) · Open Government Data License 1.0",
-                    "基隆河大彎 · 內政部 2025 年全臺灣 20 公尺地形模型 · 政府資料開放授權條款第 1 版");
-            }
-            else Text("place","Jade Inlet","青嶼灣");
+            LocalizeMaps();
             if(roads==null) Text("mode","Terrain survey","地形勘查");
             Tool("lines","Contours · 10 m","等高線 · 10 m");
             Tool("home","Reset view","重設視角");
@@ -271,10 +272,13 @@ namespace Metropolis.Foundation
             CancelDrag();
             modal = id;
             Show("shade",id != null);
+            root.Q("sheet").EnableInClassList("atlas",ChoosingMap);
+            Show("mapList",ChoosingMap);
             if (id == null) return;
             bool sample = id == "type";
             Show("specimen",sample);
-            Show("preferences",!sample);
+            Show("preferences",!sample && !ChoosingMap);
+            if(ChoosingMap) { ShowMaps(); return; }
             if (sample)
             {
                 Text("sheetTitle","Type specimens","字體展示");
@@ -354,10 +358,11 @@ namespace Metropolis.Foundation
             var p = hit.Value;
             bool water = p.y < 0;
             Text("selection",water ? "Water" : "Land",water ? "水域" : "陸地");
-            if(taipei)
+            var survey=city?.Terrain.Survey;
+            if(survey!=null)
             {
                 Text("elevation","Elevation","地形高程");
-                labels["coord"].text=$"E {TaipeiTerrain.East+p.x:F0}   N {TaipeiTerrain.North+p.z:F0}";
+                labels["coord"].text=$"E {survey.East+p.x:F0}   N {survey.North+p.z:F0}";
                 labels["height"].text=$"{p.y+TaipeiTerrain.WaterLevel:F1} m";
                 return;
             }

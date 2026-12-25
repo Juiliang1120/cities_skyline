@@ -32,7 +32,12 @@
     </ui:VisualElement>
     <ui:VisualElement name="bar" class="row">
       <ui:VisualElement name="town" class="row side">
-        <ui:VisualElement name="markArt" class="art" picking-mode="Ignore"/><ui:Label name="place"/><ui:Button name="undo" class="utility"><ui:VisualElement name="undoArt" picking-mode="Ignore" class="art"/></ui:Button><ui:Button name="redo" class="utility"><ui:VisualElement name="redoArt" picking-mode="Ignore" class="art"/></ui:Button><ui:Button name="network" class="utility"><ui:VisualElement name="networkArt" picking-mode="Ignore" class="art"/></ui:Button>
+        <ui:Button name="maps">
+          <ui:VisualElement name="markArt" class="art" picking-mode="Ignore"/>
+          <ui:Label name="place" picking-mode="Ignore"/>
+          <ui:VisualElement name="mapChevron" picking-mode="Ignore"/>
+        </ui:Button>
+        <ui:Button name="undo" class="utility"><ui:VisualElement name="undoArt" picking-mode="Ignore" class="art"/></ui:Button><ui:Button name="redo" class="utility"><ui:VisualElement name="redoArt" picking-mode="Ignore" class="art"/></ui:Button><ui:Button name="network" class="utility"><ui:VisualElement name="networkArt" picking-mode="Ignore" class="art"/></ui:Button>
       </ui:VisualElement>
       <ui:VisualElement name="categories" class="row">
         <ui:Button name="road" class="category"><ui:VisualElement name="roadArt" picking-mode="Ignore" class="art"/><ui:Label name="roadCaption" picking-mode="Ignore" /></ui:Button>

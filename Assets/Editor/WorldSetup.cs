@@ -25,16 +25,11 @@ internal static class WorldSetup
 
     const string Taipei = Base + "Taipei.unity";
     const string TaipeiMenu = "Metropolis/Phase 03/Open Taipei";
-    const string TaipeiBuild = "Metropolis/Phase 03/Build Mac Taipei";
 
     [MenuItem(TaipeiMenu)]
     static void OpenTaipei() => Open(Taipei);
 
-    [MenuItem(TaipeiBuild)]
-    static void BuildTaipei() => BuildPlayer("MetropolisTaipei",false,Taipei);
-
     [MenuItem(TaipeiMenu, true)]
-    [MenuItem(TaipeiBuild, true)]
     [MenuItem(TrafficMenu, true)]
     [MenuItem(TrafficBuild, true)]
     [MenuItem(TrafficReview, true)]

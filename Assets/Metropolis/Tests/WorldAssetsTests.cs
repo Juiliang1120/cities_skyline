@@ -105,8 +105,16 @@ namespace Metropolis.Foundation.Tests
             finally { Object.DestroyImmediate(instance); }
             foreach (var id in new[] { "stats","type","language","options","lines","home","map",
                 "clear","focus","pause","normal","fast","max","close","smaller","larger",
-                "slower","faster","motion" })
+                "slower","faster","motion","mapSettings" })
                 Assert.IsNotNull(root.Q<Button>(id),id);
+            foreach(var id in new[]{"jade","tamsui","keelung"})
+            {
+                var card=root.Q<Button>(id);
+                Assert.IsNotNull(card,id);
+                Assert.IsNotNull(card.Q(id+"Preview"));
+                Assert.IsNotNull(card.Q<Label>(id+"Name"));
+                Assert.IsNotNull(card.Q<Label>(id+"Status"));
+            }
             foreach (var id in new[] { "surface","overview","specimen","inspector","playback" })
                 Assert.IsNotNull(root.Q(id),id);
         }
@@ -118,7 +126,7 @@ namespace Metropolis.Foundation.Tests
             Assert.IsNotNull(tree);
             Assert.IsNotNull(Resources.Load<StyleSheet>("Atlas/RoadTheme"));
             var dock=tree.CloneTree();
-            foreach(var id in new[]{"road","demo","undo","redo","chain","upgrade","network","straight","curve","angle","grid","snap","raise","lower"})
+            foreach(var id in new[]{"maps","road","demo","undo","redo","chain","upgrade","network","straight","curve","angle","grid","snap","raise","lower"})
                 Assert.IsNotNull(dock.Q<Button>(id),id);
             for(int i=0;i<4;i++)
             {
@@ -193,7 +201,10 @@ namespace Metropolis.Foundation.Tests
             Assert.IsNotNull(data);
             Assert.AreEqual(6.01f,new TaipeiTerrain(data.bytes).Elevation(0,0),.001f);
             var font=Resources.Load<Font>("Fonts/NotoSansTC");
-            foreach(char c in "臺北基隆河大彎地形高程") Assert.IsTrue(font.HasCharacter(c),c.ToString());
+            var tamsui=Resources.Load<TextAsset>("Atlas/Tamsui");
+            Assert.IsNotNull(tamsui);
+            Assert.AreEqual(2.43f,new TaipeiTerrain(tamsui.bytes,CityMap.Tamsui).Elevation(0,0),.001f);
+            foreach(char c in "青嶼灣臺北淡水基隆河大彎地形高程切換地圖繼續遊戲") Assert.IsTrue(font.HasCharacter(c),c.ToString());
         }
 
         [Test]

@@ -6,13 +6,17 @@ namespace Metropolis.Foundation
     // TWD97 / TM2 zone 121. X east, Z north. The source contains terrain, not bathymetry.
     public sealed class TaipeiTerrain
     {
-        public const int East=306200, North=2774600, Pitch=20, Radius=4000;
+        public const int Pitch=20, Radius=4000;
+        public readonly int East,North;
         public const float WaterLevel=.8f;
         const int Side=2*Radius/Pitch+1;
         readonly float[] samples=new float[Side*Side];
 
-        public TaipeiTerrain(byte[] bytes)
+        public TaipeiTerrain(byte[] bytes,CityMap map=CityMap.Keelung)
         {
+            if(map==CityMap.Keelung) { East=306200; North=2774600; }
+            else if(map==CityMap.Tamsui) { East=301560; North=2773100; }
+            else throw new ArgumentOutOfRangeException(nameof(map));
             if(bytes==null || bytes.Length!=16+samples.Length*4)
                 throw new InvalidDataException("Incomplete Taipei elevation grid.");
             using var reader=new BinaryReader(new MemoryStream(bytes,false));

@@ -203,10 +203,99 @@ namespace Metropolis.Foundation.Tests
             Assert.AreEqual(0f,map.Surface(-2000,-2000));
         }
 
-        static byte[] TaipeiBytes([System.Runtime.CompilerServices.CallerFilePath] string source="")
+        static byte[] TaipeiBytes(string name="Taipei",[System.Runtime.CompilerServices.CallerFilePath] string source="")
         {
             var dir=System.IO.Path.GetDirectoryName(source);
-            return System.IO.File.ReadAllBytes(System.IO.Path.Combine(dir,"../../Resources/Atlas/Taipei.bytes"));
+            return System.IO.File.ReadAllBytes(System.IO.Path.Combine(dir,"../../Resources/Atlas/"+name+".bytes"));
+        }
+
+        [Test]
+        public void AtlasValidatesBothSurveysBeforeOpeningAndKeepsTheCurrentCity()
+        {
+            var bytes=TaipeiBytes("Tamsui");
+            var grid=new TaipeiTerrain(bytes,CityMap.Tamsui);
+            Assert.AreEqual(301560,grid.East);
+            Assert.AreEqual(2773100,grid.North);
+            Assert.AreEqual(2.43f,grid.Elevation(0,0),.001f);
+            Assert.AreEqual(-.97f,grid.Elevation(-400,0),.001f);
+            Assert.AreEqual(2.45f,grid.Elevation(-1000,0),.001f);
+            Assert.Throws<System.IO.InvalidDataException>(()=>new TaipeiTerrain(bytes));
+            var atlas=new CityAtlas(name=>TaipeiBytes());
+            var jade=atlas.Open(CityMap.JadeInlet);
+            Assert.Throws<System.IO.InvalidDataException>(()=>atlas.Open(CityMap.Tamsui));
+            Assert.IsFalse(atlas.Visited(CityMap.Tamsui));
+            Assert.AreSame(jade,atlas.Open(CityMap.JadeInlet));
+            Assert.AreEqual(306200,atlas.Terrain(CityMap.Keelung).Survey.East);
+            Assert.IsFalse(atlas.Visited(CityMap.Keelung));
+        }
+
+        [Test]
+        public void TamsuiStartsWithACrossingAndFourWorkingBoundaryEntrances()
+        {
+            var atlas=new CityAtlas(name=>TaipeiBytes(name));
+            var terrain=atlas.Terrain(CityMap.Tamsui);
+            Assert.IsFalse(atlas.Visited(CityMap.Tamsui));
+            var city=atlas.Open(CityMap.Tamsui);
+            Assert.AreSame(terrain,city.Terrain);
+            Assert.AreEqual(8,city.Roads.Paths.Count);
+            Assert.AreEqual(480,city.Roads.Paths[7].BridgeMetres,.01);
+            Assert.AreEqual(904213,city.Roads.Funds);
+            Assert.AreEqual(4,city.Traffic.EntranceCount);
+            for(int i=0;i<2000;i++) city.Clock.Advance(100000);
+            Assert.Greater(city.Traffic.Count,0);
+            long trips=city.Traffic.Completed+city.Traffic.Count;
+            city.Traffic.SetDemand(TrafficDemand.Off);
+            for(int i=0;i<10000 && city.Traffic.Count>0;i++) city.Clock.Advance(100000);
+            Assert.AreEqual(0,city.Traffic.Count);
+            Assert.AreEqual(trips,city.Traffic.Completed);
+        }
+
+        [Test]
+        public void ReturningToACityRestoresItsClockRoadHistoryAndTraffic()
+        {
+            var atlas=new CityAtlas(name=>TaipeiBytes(name));
+            var jade=atlas.Open(CityMap.JadeInlet);
+            var funds=jade.Roads.Funds;
+            Assert.IsTrue(jade.Roads.Undo());
+            jade.Traffic.Synchronize();
+            jade.Clock.SetSpeed(4);
+            for(int i=0;i<50;i++) jade.Clock.Advance(100000);
+            int cars=jade.Traffic.Count;
+            Assert.Greater(cars,0);
+            var tamsui=atlas.Open(CityMap.Tamsui);
+            tamsui.Clock.TogglePause();
+            for(int i=0;i<20;i++)
+            {
+                atlas.Open(CityMap.Keelung).Clock.Advance(100000);
+                Assert.AreSame(tamsui,atlas.Open(CityMap.Tamsui));
+                Assert.AreSame(jade,atlas.Open(CityMap.JadeInlet));
+            }
+            Assert.AreEqual(600,jade.Clock.Tick);
+            Assert.AreEqual(4,jade.Clock.Speed);
+            Assert.AreEqual(cars,jade.Traffic.Count);
+            Assert.AreEqual(60,atlas.Open(CityMap.Keelung).Clock.Tick);
+            Assert.IsTrue(tamsui.Clock.Paused);
+            Assert.AreEqual(0,tamsui.Clock.Tick);
+            Assert.AreEqual(0,tamsui.Traffic.Count);
+            Assert.IsFalse(tamsui.Roads.CanRedo);
+            Assert.IsTrue(jade.Roads.Redo());
+            Assert.AreEqual(funds,jade.Roads.Funds);
+            Assert.AreEqual(904213,tamsui.Roads.Funds);
+        }
+
+        [Test]
+        public void CompleteGradingMatchesIncrementalConstructionAwayFromTheLastEdit()
+        {
+            var atlas=new CityAtlas(name=>TaipeiBytes(name));
+            var city=atlas.Open(CityMap.JadeInlet);
+            var reference=new RegionMap();
+            var graph=new RoadNetwork(reference.NaturalHeight);
+            TrafficExample.Build(graph,()=>reference.Grade(graph));
+            city.Terrain.Grade(city.Roads,true);
+            for(int z=0;z<=RegionMap.Cells;z++)
+            for(int x=0;x<=RegionMap.Cells;x++)
+                if(Math.Abs(reference.Vertex(x,z)-city.Terrain.Vertex(x,z))>.001f)
+                    Assert.Fail($"Different ground level at {x}, {z}");
         }
 
         [Test]

@@ -29,7 +29,7 @@ namespace Metropolis.Foundation
 
         // Reconstruct the local road bed from immutable survey samples.
         // Overlapping corridors share a weighted grade at a junction.
-        public void Grade(RoadNetwork graph)
+        public void Grade(RoadNetwork graph,bool full=false)
         {
             if(graded==null)
             {
@@ -40,6 +40,7 @@ namespace Metropolis.Foundation
             const int stride=Cells+1;
             int west=Grid(graph.ChangeMin.X),east=Grid(graph.ChangeMax.X);
             int south=Grid(graph.ChangeMin.Y),north=Grid(graph.ChangeMax.Y);
+            if(full) { west=south=0; east=north=Cells; }
             for(int z=south;z<=north;z++)
                 for(int x=west;x<=east;x++)
                 {
@@ -47,10 +48,12 @@ namespace Metropolis.Foundation
                     weight[k]=weightedHeight[k]=coverage[k]=0;
                 }
 
-            foreach(var path in graph.Paths)
+            var paths=graph.Paths;
+            for(int index=0;index<paths.Count;index++)
             {
+                var path=paths[index];
                 float half=path.Spec.Width*.5f, radius=half+12;
-                if(!graph.Affected(path.Min,path.Max,radius+Pitch)) continue;
+                if(!full && !graph.Affected(path.Min,path.Max,radius+Pitch)) continue;
                 // Integrate along arc length so a densely sampled curve has
                 // the same influence as a straight line at a crossing.
                 int count=(int)Math.Ceiling(path.Length/2);

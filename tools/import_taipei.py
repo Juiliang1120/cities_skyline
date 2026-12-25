@@ -1,5 +1,5 @@
 """Crop the MOI nationwide, north-up 20 m GeoTIFF (unpacked .tif + .tfw).
-Usage: python3 tools/import_taipei.py path/to/DEM.tif [output.bytes]
+Usage: python3 tools/import_taipei.py path/to/DEM.tif [output.bytes] [--tamsui]
 Requires Pillow. Does not fetch data or extract archives.
 """
 import argparse
@@ -8,16 +8,19 @@ from pathlib import Path
 from struct import pack, unpack
 from PIL import Image
 
-EAST, NORTH, STEP, RADIUS = 306200, 2774600, 20, 200
+KEELUNG = (306200, 2774600)
+TAMSUI = (301560, 2773100)
+STEP, RADIUS = 20, 200
 SIDE = 2 * RADIUS + 1
 DEFAULT = Path(__file__).resolve().parents[1] / 'Assets/Resources/Atlas/Taipei.bytes'
 
 
-def crop(path):
+def crop(path, centre=KEELUNG):
+    east, north = centre
     dx, ry, rx, dy, x, y = map(float, path.with_suffix('.tfw').read_text().split())
     if (dx, ry, rx, dy) != (STEP, 0, 0, -STEP):
         raise ValueError('Expected north-up TWD97 TM2 121, 20 metre spacing')
-    col, row = (EAST-x)/dx, (NORTH-y)/dy
+    col, row = (east-x)/dx, (north-y)/dy
     if not col.is_integer() or not row.is_integer():
         raise ValueError('Target is not on the source lattice')
     left, top = int(col)-RADIUS, int(row)-RADIUS
@@ -34,7 +37,7 @@ def crop(path):
             raise ValueError('World file differs from TIFF registration')
         offsets = tags[273]
         nodata = float(tags[42113])
-    result = bytearray(pack('<4siii', b'TW20', EAST, NORTH, SIDE))
+    result = bytearray(pack('<4siii', b'TW20', east, north, SIDE))
     with path.open('rb') as stream:
         if stream.read(4) != b'II*\0':
             raise ValueError('Expected little-endian TIFF')
@@ -51,8 +54,11 @@ def crop(path):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
-    parser.add_argument('output', type=Path, nargs='?', default=DEFAULT)
+    parser.add_argument('output', type=Path, nargs='?')
+    parser.add_argument('--tamsui', action='store_true', help='Crop the Tamsui River instead of the Keelung River')
     args = parser.parse_args()
-    data = crop(args.source)
+    data = crop(args.source, TAMSUI if args.tamsui else KEELUNG)
+    if args.output is None:
+        args.output = DEFAULT.with_name('Tamsui.bytes') if args.tamsui else DEFAULT
     args.output.write_bytes(data)
     print(f'{args.output}: {SIDE} x {SIDE} samples, {len(data)} bytes')

@@ -41,13 +41,13 @@ namespace Metropolis.Foundation
         readonly Landscape land;
         readonly RegionMap map;
         readonly RoadMesh boundary;
-        public RoadTool(Transform parent,RegionMap region,Landscape terrain,bool boundarySnap=false)
+        public RoadTool(Transform parent,RegionMap region,Landscape terrain,RoadNetwork network=null)
         {
             map=region; land=terrain;
-            Network=new RoadNetwork(map.NaturalHeight);
+            Network=network ?? new RoadNetwork(map.NaturalHeight);
             host=parent; renderer=new RoadGeometry(map);
             ghost=new RoadMesh(parent,map,true);
-            if(boundarySnap) boundary=new RoadMesh(parent,map,false);
+            if(network!=null) boundary=new RoadMesh(parent,map,false);
         }
 
         public void Hide()
@@ -62,19 +62,19 @@ namespace Metropolis.Foundation
             Hide(); Error=RoadError.None;
         }
 
-        public void BuildTrafficExample() => TrafficExample.Build(Network,Changed);
+        public void RestoreNetwork() => Changed(true);
 
-        void Changed()
+        void Changed(bool full=false)
         {
             Cancel();
-            land.ClearRightsOfWay(Network);
+            land.ClearRightsOfWay(Network,full);
             if(boundary!=null)
             {
                 boundary.Shape.Clear();
                 boundary.Shape.MapBoundary();
                 boundary.Upload();
             }
-            Redraw();
+            Redraw(full);
         }
 
         RoadGeometry Destination(int key)

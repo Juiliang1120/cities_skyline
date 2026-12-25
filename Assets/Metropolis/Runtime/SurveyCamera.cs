@@ -42,6 +42,16 @@ namespace Metropolis.Foundation
             camera.backgroundColor=Color.Lerp(new Color32(42,62,86,255),new Color32(194,217,222,255),light.Strength);
         }
 
+        public (Vector2 center,float range,float yaw,float pitch) View
+        {
+            get => (center,range,yaw,pitch);
+            set
+            {
+                (target,targetRange,targetYaw,targetPitch)=value;
+                Move(1,true);
+            }
+        }
+
         public void Reset()
         {
             target = new Vector2(-35, -85);
