@@ -31,8 +31,9 @@ namespace Metropolis.Foundation
             {
                 if(!simulation.TryPose(i,alpha,out var pose)) continue;
                 V p=pose.Position,front=p+pose.Forward*2,rear=p-pose.Forward*2;
-                float ground=map.Surface(p.X,p.Y);
-                float slope=(map.Surface(front.X,front.Y)-map.Surface(rear.X,rear.Y))*.25f;
+                float ground=pose.Deck.Surface(map.Surface(p.X,p.Y));
+                float slope=(pose.Front.Surface(map.Surface(front.X,front.Y))-
+                    pose.Rear.Surface(map.Surface(rear.X,rear.Y)))*.25f;
                 // Hysteresis avoids flicker while panning around the detail threshold.
                 float dy=eye.y-ground-pose.Level;
                 float range=detailed[i]?170:145;

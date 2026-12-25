@@ -12,7 +12,9 @@
 
 ## Phase 03 · 交通模擬（開發中）
 
-**Metropolis → Phase 03 → Open Taipei** 開啟[臺北基隆河大彎](docs/TAIPEI.md)，使用內政部 2025 年版 20 公尺 DTM。選 **Build Mac Taipei** 建置獨立版。原有青嶼灣的操作如下。
+**Metropolis → Phase 03 → Open Taipei** 開啟[臺北基隆河大彎](docs/TAIPEI.md)，使用內政部 2025 年版 20 公尺 DTM。選 **Build Mac Taipei** 建置獨立版。
+
+**[自動跨河橋與地景](docs/phases/03.md#自動跨河橋與地景)**　選任一道路，從陸地拉到對岸即可預覽橋長與總價。橋段按一般道路的 3 倍計價。[臺北離線預覽](docs/screenshots/phase03-bridge-river.jpg) · [青嶼灣離線預覽](docs/screenshots/phase03-bridge-jade.jpg)
 
 [Blender 車款預覽](docs/screenshots/phase03-blender.png) · [跨段停等預覽](docs/screenshots/phase03-queue-seam.png) · [可編輯原檔與匯出說明](ArtSource/README.md)。兩張預覽均為 Blender 離線渲染。
 

@@ -10,8 +10,10 @@ namespace Metropolis.Foundation
         public readonly V Position, Forward;
         public readonly int Level;
         public readonly float Speed;
-        public VehiclePose(V position,V forward,int level,float speed)
-        { Position=position; Forward=forward; Level=level; Speed=speed; }
+        public readonly DeckSample Deck, Front, Rear;
+        public VehiclePose(V position,V forward,int level,float speed,
+            DeckSample deck=default,DeckSample front=default,DeckSample rear=default)
+        { Position=position; Forward=forward; Level=level; Speed=speed; Deck=deck; Front=front; Rear=rear; }
     }
 
     // All distances are metres, all speeds m/s. Slots remain stable until a trip ends.
@@ -84,7 +86,10 @@ namespace Metropolis.Foundation
             if(c.Arc<0) { pose=default; return false; }
             V f=V.Lerp(c.Before.Forward,c.Now.Forward,alpha);
             pose=new VehiclePose(V.Lerp(c.Before.Position,c.Now.Position,alpha),
-                f.LengthSquared()<.0001f ? c.Now.Forward : V.Normalize(f),c.Now.Level,c.Speed);
+                f.LengthSquared()<.0001f ? c.Now.Forward : V.Normalize(f),c.Now.Level,c.Speed,
+                DeckSample.Lerp(c.Before.Deck,c.Now.Deck,alpha),
+                DeckSample.Lerp(c.Before.Front,c.Now.Front,alpha),
+                DeckSample.Lerp(c.Before.Rear,c.Now.Rear,alpha));
             return true;
         }
 
@@ -266,7 +271,10 @@ namespace Metropolis.Foundation
                 p=V.Lerp(left,right,t);
                 if(V.DistanceSquared(right,left)>.000001f) f=V.Normalize(right-left);
             }
-            return new VehiclePose(p,f,lane.Edge.Path.Level,c.Speed);
+            var path=lane.Edge.Path;
+            if(path.Bridges.Count==0 || c.Span>0) return new VehiclePose(p,f,path.Level,c.Speed);
+            return new VehiclePose(p,f,path.Level,c.Speed,path.DeckAt(lane.Station(c.Distance)),
+                path.DeckAt(lane.Station(c.Distance+2)),path.DeckAt(lane.Station(c.Distance-2)));
         }
     }
 }

@@ -22,7 +22,7 @@ namespace Metropolis.Foundation
         public bool Continuous { get; private set; }=true;
         public bool Upgrading { get; private set; }
         public bool HasTarget => target.Path!=null;
-        public int Difference => HasTarget ? target.UpgradeCost(Kind) : 0;
+        public int Difference { get; private set; }
         public float TargetLength => target.Length;
         public bool Snapped { get; private set; }
         public RoadError Error { get; private set; }
@@ -139,13 +139,19 @@ namespace Metropolis.Foundation
                 if(!click && Visible && edge.Path==target.Path && edge.Start==target.Start) return;
                 ghost.Clear(); target=edge; Visible=true; Error=RoadError.None;
                 if(!hitRoad) return;
-                if(Upgrading) Error=Network.Upgrade(edge,Kind,click);
+                RoadPath preview=null;
+                Difference=0;
+                if(Upgrading)
+                {
+                    Error=Network.Upgrade(edge,Kind,click,out preview,out int cost);
+                    Difference=cost;
+                }
                 if(click && (Demolish ? Network.Remove(edge) : Error==RoadError.None))
                 {
                     Changed();
                     return;
                 }
-                var preview=Upgrading ? edge.Path.Slice(edge.Start,edge.End,Kind) : edge.Segment;
+                preview??=edge.Segment;
                 ghost.Shape.Preview(preview,Demolish || Error!=RoadError.None,true);
                 ghost.Upload();
                 return;

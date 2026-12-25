@@ -768,5 +768,113 @@ namespace Metropolis.Foundation.Tests
             g.Nearest(new V(2,3),10,out V hit,out _);
             Assert.AreEqual(V.Zero,hit);
         }
+
+        [TestCase(RoadKind.Alley)]
+        [TestCase(RoadKind.Street)]
+        [TestCase(RoadKind.Avenue)]
+        [TestCase(RoadKind.Boulevard)]
+        public void BridgeQuoteDeckAndRiverbedSurviveEdits(RoadKind kind)
+        {
+            var map=new RegionMap();
+            var g=new RoadNetwork(map.NaturalHeight);
+            var p=new RoadPath();
+            p.Trace(new V(380,0),null,new V(-400,0),kind,0);
+            Assert.AreEqual(RoadError.None,g.Check(p));
+            Assert.Greater(p.BridgeMetres,100);
+            int cost=p.Cost;
+            Assert.AreEqual(Math.Ceiling((p.Length+2*p.BridgeMetres)*p.Spec.PerMetre),cost);
+            Assert.AreEqual(RoadError.None,g.Build(p));
+            map.Grade(g);
+            Assert.AreEqual(1000000-cost,g.Funds);
+            var edge=g.Edges.Single();
+            Assert.AreEqual(cost,edge.Price);
+            Assert.IsTrue(g.HasBridges);
+            var mesh=new RoadGeometry(map);
+            mesh.Render(g,false);
+            var water=mesh.Vertices.Where(v=>v.Rgb==0x555e63 && map.NaturalHeight(v.Point.X,v.Point.Y)<0).ToArray();
+            Assert.Greater(water.Length,100);
+            foreach(var v in water)
+            {
+                Assert.AreEqual(map.NaturalHeight(v.Point.X,v.Point.Y),map.Height(v.Point.X,v.Point.Y),.001);
+                Assert.AreEqual(p.DeckAt(380-v.Point.X).Height+.28f,v.Y,.01);
+                Assert.Greater(v.Y,6);
+            }
+            Assert.IsTrue(mesh.Indices.All(i=>i>=0 && i<mesh.Vertices.Count));
+            Assert.IsTrue(mesh.Vertices.Any(v=>v.Rgb==0x767d7b && v.Y<0));
+            Assert.IsFalse(mesh.Vertices.Any(v=>v.Rgb==0x8c9e59 && map.Height(v.Point.X,v.Point.Y)<0));
+            Assert.IsTrue(g.Remove(edge));
+            Assert.IsFalse(g.HasBridges);
+            Assert.IsTrue(g.Undo() && g.HasBridges && g.Undo());
+            Assert.AreEqual(1000000,g.Funds);
+            Assert.IsTrue(g.Redo() && g.HasBridges);
+            Assert.AreEqual(cost,g.Edges.Single().Price);
+        }
+
+        [Test]
+        public void RejectShortApproachAndUnaffordableBridgeWithoutEditing()
+        {
+            var g=new RoadNetwork((x,z)=>Math.Abs(x)<=20?-15:1,2400);
+            Assert.AreEqual(RoadError.Water,g.Build(Line(0,0,120,0)));
+            Assert.AreEqual(RoadError.Approach,g.Build(Line(-26,0,120,0)));
+            var p=Line(-120,0,120,0);
+            Assert.AreEqual(RoadError.Funds,g.Build(p));
+            Assert.Greater(p.Cost,2400);
+            Assert.AreEqual(0,g.Revision);
+            Assert.AreEqual(2400,g.Funds);
+            p.Trace(new V(50,0),null,new V(120,0),RoadKind.Street,0);
+            Assert.AreEqual(560,p.Cost);
+            Assert.AreEqual(RoadError.None,g.Build(p));
+            Assert.IsFalse(g.HasBridges);
+        }
+
+        [Test]
+        public void BridgeCanSplitOnLandAndUpgradeWithoutLosingSpanOrCreatingWaterJunction()
+        {
+            var g=new RoadNetwork((x,z)=>Math.Abs(x)<=20 && Math.Abs(z)<=20?-3:5);
+            var p=Line(-250,0,250,0);
+            Assert.AreEqual(RoadError.None,g.Build(p));
+            Assert.AreEqual(RoadError.BridgeJunction,g.Build(Line(0,-120,0,120)));
+            Assert.AreEqual(RoadError.None,g.Build(Line(-170,0,-170,80)));
+            Assert.IsTrue(g.PickEdge(V.Zero,out var bridge));
+            Assert.AreEqual(p.BridgeMetres,bridge.BridgeMetres);
+            int budget=g.Funds;
+            Assert.AreEqual(RoadError.None,g.Upgrade(bridge,RoadKind.Avenue,false,out var preview,out var quote));
+            Assert.AreEqual(preview.Cost-bridge.Price,quote);
+            Assert.AreEqual(budget,g.Funds);
+            Assert.AreEqual(RoadError.None,g.Upgrade(bridge,RoadKind.Avenue));
+            Assert.AreEqual(budget-quote,g.Funds);
+            Assert.IsTrue(g.PickEdge(V.Zero,out bridge));
+            Assert.AreEqual(preview.Cost,bridge.Price);
+            Assert.IsTrue(g.Remove(bridge));
+            Assert.IsFalse(g.HasBridges);
+            Assert.IsTrue(g.PickEdge(new V(-200,0),out _));
+            Assert.IsTrue(g.Undo() && g.HasBridges);
+        }
+
+        [Test]
+        public void ReverseTrafficUsesCurvedDeckAcrossTwoChannels()
+        {
+            var g=new RoadNetwork((x,z)=>Math.Abs(Math.Abs(x)-160)<40?-15:3);
+            var p=new RoadPath();
+            p.Trace(new V(420,0),new V(0,160),new V(-420,0),RoadKind.Street,3);
+            Assert.AreEqual(RoadError.None,g.Build(p));
+            Assert.AreEqual(2,p.Bridges.Count);
+            Assert.AreEqual(RoadError.None,g.Build(Line(-1024,0,-420,0,3)));
+            var sim=new TrafficSimulation(g);
+            sim.SetDemand(TrafficDemand.Off);
+            Assert.IsTrue(sim.Dispatch(2,0));
+            int samples=0;
+            for(int i=0;i<6500 && sim.Count>0;i++)
+            {
+                sim.Step();
+                if(!sim.TryPose(0,.5f,out var car) || Math.Abs(Math.Abs(car.Position.X)-160)>30) continue;
+                Assert.AreEqual(3,car.Level);
+                Assert.GreaterOrEqual(car.Deck.Surface(0),5.99f);
+                Assert.LessOrEqual(Math.Abs(car.Front.Height-car.Rear.Height),.65f);
+                samples++;
+            }
+            Assert.Greater(samples,250);
+            Assert.AreEqual(1,sim.Completed);
+        }
     }
 }

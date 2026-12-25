@@ -119,6 +119,10 @@ namespace Metropolis.Foundation
             var ray = camera.ViewportPointToRay(new Vector3(uv.x,1-uv.y,0));
             hit = default;
             int levels=roads?.RaisedLevels??0;
+            // Only inspection, removal and upgrades target the deck. Construction
+            // still aims at the bank, so a bridge cannot pull a free cursor uphill.
+            float bridge=roads!=null && roads.HasBridges && pixels==null
+                ? BridgeDistance(ray,roads) : float.PositiveInfinity;
             float previous=float.MaxValue;
             for (float t = 0; t <= camera.farClipPlane; t += 4)
             {
@@ -146,6 +150,12 @@ namespace Metropolis.Foundation
                         return true;
                     }
                 }
+                if(bridge<=t)
+                {
+                    var q=ray.GetPoint(bridge);
+                    if(q.y>=map.Surface(q.x,q.z)+lift) { hit=q; return true; }
+                    bridge=float.PositiveInfinity;
+                }
                 previous=gap;
                 if(gap>lift) continue;
                 hit=Refine(t,lift);
@@ -164,6 +174,48 @@ namespace Metropolis.Foundation
                     else hi = mid;
                 }
                 return ray.GetPoint(hi);
+            }
+        }
+
+        float BridgeDistance(Ray ray,RoadNetwork roads)
+        {
+            float nearest=float.PositiveInfinity;
+            foreach(var path in roads.Paths)
+            {
+                if(path.Bridges.Count==0) continue;
+                float half=path.Spec.Width*.5f;
+                Vector3 a=default,b=default;
+                bool active=false;
+                for(int i=0;i<path.Points.Count;i++)
+                {
+                    float s=path.Metres[i];
+                    var deck=path.DeckAt(s);
+                    if(deck.Weight<=0) { active=false; continue; }
+                    var p=path.Points[i];
+                    var f=path.Tangent(s);
+                    float y=deck.Weight>=1 ? deck.Height : deck.Surface(map.Surface(p.X,p.Y));
+                    var centre=new Vector3(p.X,y+path.Level+.28f,p.Y);
+                    var across=new Vector3(-f.Y,0,f.X)*half;
+                    Vector3 c=centre-across,d=centre+across;
+                    if(active) { Test(a,b,c); Test(c,b,d); }
+                    a=c; b=d; active=true;
+                }
+            }
+            return nearest;
+
+            void Test(Vector3 a,Vector3 b,Vector3 c)
+            {
+                Vector3 e=b-a,f=c-a,h=Vector3.Cross(ray.direction,f);
+                float det=Vector3.Dot(e,h);
+                if(Mathf.Abs(det)<.00001f) return;
+                Vector3 s=ray.origin-a;
+                float u=Vector3.Dot(s,h)/det;
+                if(u<0 || u>1) return;
+                Vector3 q=Vector3.Cross(s,e);
+                float v=Vector3.Dot(ray.direction,q)/det;
+                if(v<0 || u+v>1) return;
+                float t=Vector3.Dot(f,q)/det;
+                if(t>=0 && t<nearest) nearest=t;
             }
         }
 

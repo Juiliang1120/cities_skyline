@@ -80,7 +80,7 @@
     <ui:VisualElement class="row detail"><ui:VisualElement name="wrenchArt" class="art" picking-mode="Ignore"/><ui:Label name="upkeep" class="grow"/><ui:Label name="maintenance" class="number"/></ui:VisualElement>
   </ui:VisualElement>
   <ui:VisualElement name="measurement" picking-mode="Ignore">
-    <ui:Label name="metres" class="number"/><ui:Label name="reason"/>
+    <ui:Label name="metres"/><ui:Label name="reason"/>
   </ui:VisualElement>
   <ui:VisualElement name="segmentDetails">
     <ui:VisualElement name="segmentProfile"/>

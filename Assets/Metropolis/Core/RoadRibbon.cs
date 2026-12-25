@@ -12,12 +12,14 @@ namespace Metropolis.Foundation
         {
             public readonly V Centre, Across;
             readonly V negative;
-            public Section(V centre,V across) : this(centre,across,across) { }
-            public Section(V centre,V positive,V negative)
-            { Centre=centre; Across=positive; this.negative=negative; }
+            public readonly DeckSample Deck;
+            public Section(V centre,V across,DeckSample deck) : this(centre,across,across,deck) { }
+            public Section(V centre,V positive,V negative,DeckSample deck)
+            { Centre=centre; Across=positive; this.negative=negative; Deck=deck; }
             public V Offset(float side) => Centre+(side<0 ? negative : Across)*side;
             public static Section Lerp(Section a,Section b,float t) =>
-                new Section(V.Lerp(a.Centre,b.Centre,t),V.Lerp(a.Across,b.Across,t),V.Lerp(a.negative,b.negative,t));
+                new Section(V.Lerp(a.Centre,b.Centre,t),V.Lerp(a.Across,b.Across,t),V.Lerp(a.negative,b.negative,t),
+                    DeckSample.Lerp(a.Deck,b.Deck,t));
         }
 
         readonly List<float> distances=new List<float>();
@@ -25,12 +27,14 @@ namespace Metropolis.Foundation
         int firstEnd, lastStart;
         bool firstIsTerminal;
         public float Length => distances.Count==0 ? 0 : distances[distances.Count-1];
+        public bool HasBridge { get; private set; }
         public int Count => sections.Count;
         public Section this[int index] => sections[index];
         public float Distance(int index) => distances[index];
 
         public void Clear()
         {
+            HasBridge=false;
             sections.Clear();
             distances.Clear();
         }
@@ -38,6 +42,7 @@ namespace Metropolis.Foundation
         public void Append(RoadPath path,float start,float end,bool terminalStart=false,bool terminalEnd=false)
         {
             float length=Math.Abs(end-start), origin=Length;
+            HasBridge|=path.Bridges.Count>0;
             int steps=Math.Max(4,(int)Math.Ceiling(length/2));
             int seam=Count-1, previous=lastStart;
             var incoming=seam<0 ? default : sections[seam];
@@ -52,7 +57,7 @@ namespace Metropolis.Foundation
             {
                 float d=i==steps ? end : start+(end-start)*i/steps;
                 V tangent=path.Tangent(d)*(end>start ? 1 : -1);
-                sections.Add(new Section(path.At(d),new V(-tangent.Y,tangent.X)));
+                sections.Add(new Section(path.At(d),new V(-tangent.Y,tangent.X),path.DeckAt(d)));
                 distances.Add(origin+length*i/steps);
             }
             if(seam<0)
@@ -109,13 +114,13 @@ namespace Metropolis.Foundation
                 V axis=V.Normalize(p)+V.Normalize(q);
                 if(axis.LengthSquared()>.001f) across=V.Normalize(axis)*(Math.Sign(side)/cos);
             }
-            sections[left]=sections[right]=Profile(centre,across,bisector,outside);
+            sections[left]=sections[right]=Profile(centre,across,bisector,outside,a.Deck);
             Blend(left,begin,-1,a.Across,across,reach,width,outside,halfWidth);
             Blend(right,end,1,b.Across,across,reach,width,outside,halfWidth);
         }
 
-        static Section Profile(V p,V inner,V outer,int outside) =>
-            new Section(p,outside>0 ? outer : inner,outside<0 ? outer : inner);
+        static Section Profile(V p,V inner,V outer,int outside,DeckSample deck) =>
+            new Section(p,outside>0 ? outer : inner,outside<0 ? outer : inner,deck);
 
         void Blend(int index,int stop,int step,V normal,V across,float reach,float width,int outside,float halfWidth)
         {
@@ -146,7 +151,7 @@ namespace Metropolis.Foundation
                         outer=V.Normalize(V.Lerp(outer,(sections[index].Offset(outside)-joint)*outside,t))+(row.Centre-joint)*(t/side);
                     }
                 }
-                sections[i]=Profile(row.Centre,inner,outer,outside);
+                sections[i]=Profile(row.Centre,inner,outer,outside,row.Deck);
             }
         }
 

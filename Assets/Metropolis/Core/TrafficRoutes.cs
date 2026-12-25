@@ -31,10 +31,12 @@ namespace Metropolis.Foundation
                 return edge.Trim(node)+Math.Min(6,available*.42f);
             }
 
+            public float Station(float distance) => reversed ? Edge.End-distance : Edge.Start+distance;
+
             public V Sample(float distance,out V forward)
             {
                 var path=Edge.Path;
-                float s=reversed ? Edge.End-distance : Edge.Start+distance;
+                float s=Station(distance);
                 forward=path.Tangent(s)*(reversed?-1:1);
                 float offset=path.Kind switch {
                     RoadKind.Alley=>1.4f, RoadKind.Street=>2.8f,

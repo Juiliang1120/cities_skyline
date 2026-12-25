@@ -14,6 +14,7 @@ Shader "Metropolis/FleetFinish"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Atmosphere.hlsl"
             float4 _Paint;
             struct Attributes
             {
@@ -57,6 +58,7 @@ Shader "Metropolis/FleetFinish"
                 if (kind == 4)
                     lit = lerp(rgb*.68,float3(1,.25,.18),_Paint.a);
                 if (kind == 5) lit = rgb;
+                lit = AerialPerspective(lit,distance(_WorldSpaceCameraPos,v.world));
                 #ifndef UNITY_COLORSPACE_GAMMA
                     lit = SRGBToLinear(saturate(lit));
                 #endif

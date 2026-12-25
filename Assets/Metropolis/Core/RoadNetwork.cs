@@ -5,7 +5,7 @@ using V = System.Numerics.Vector2;
 namespace Metropolis.Foundation
 {
     public enum RoadKind { Alley, Street, Avenue, Boulevard }
-    public enum RoadError { None, Short, Bounds, Water, Grade, Bend, Conflict, Level, Funds, SameKind, Junction }
+    public enum RoadError { None, Short, Bounds, Water, Grade, Bend, Conflict, Level, Funds, SameKind, Junction, Approach, BridgeJunction }
     public readonly struct RoadSpec
     {
         public readonly int Width, Lanes, Speed, PerMetre;
@@ -29,13 +29,30 @@ namespace Metropolis.Foundation
         public readonly List<V> Points = new List<V>();
         public readonly List<float> Metres = new List<float>();
         public float Length => Metres.Count==0 ? 0 : Metres[Metres.Count-1];
-        public int Cost => (int)Math.Ceiling(Length * Spec.PerMetre);
+        internal readonly List<BridgeSpan> Spans=new List<BridgeSpan>();
+        public IReadOnlyList<BridgeSpan> Bridges => Spans;
+        public float BridgeMetres => BridgeLength(0,Length);
+        public int Cost => (int)Math.Ceiling((Length+2*BridgeMetres)*Spec.PerMetre);
+        internal float BridgeLength(float a,float b)
+        {
+            float length=0;
+            foreach(var span in Spans)
+                length+=Math.Max(0,Math.Min(b,span.End)-Math.Max(a,span.Start));
+            return length;
+        }
+
+        public DeckSample DeckAt(float station)
+        {
+            foreach(var span in Spans)
+                if(station>=span.Start && station<=span.End) return span.Sample(station);
+            return default;
+        }
         public V Min { get; private set; }
         public V Max { get; private set; }
 
         public void Trace(V a, V? handle, V b, RoadKind kind, int level)
         {
-            Points.Clear(); Metres.Clear();
+            Points.Clear(); Metres.Clear(); Spans.Clear();
             Min = Max = a; Kind = kind; Level = level;
             V c = handle ?? (a+b)*.5f;
             int steps = handle.HasValue ?
@@ -80,6 +97,8 @@ namespace Metropolis.Foundation
             for(int i=1;i<Points.Count && Metres[i]<end-.0001f;i++)
                 if(Metres[i]>start+.0001f) Append(Points[i],Metres[i]-start);
             Append(At(end),end-start);
+            foreach(var span in Spans)
+                if(span.Start<end && span.End>start) r.Spans.Add(span.Shift(-start));
             return r;
             void Append(V point,float distance)
             {
@@ -91,7 +110,7 @@ namespace Metropolis.Foundation
         internal RoadPath Copy()
         {
             var r = new RoadPath { Kind=Kind, Level=Level, Min=Min, Max=Max };
-            r.Points.AddRange(Points); r.Metres.AddRange(Metres);
+            r.Points.AddRange(Points); r.Metres.AddRange(Metres); r.Spans.AddRange(Spans);
             return r;
         }
     }
@@ -123,10 +142,17 @@ namespace Metropolis.Foundation
         public RoadPath Segment => Path.Slice(Start,End,Path.Kind);
         internal RoadLeg Outgoing(RoadNode node) => From==node ?
             new RoadLeg(Path,Start,End) : new RoadLeg(Path,End,Start);
-        public int Price => (int)Math.Ceiling(Length*Path.Spec.PerMetre);
-        public float Monthly => Length*Path.Spec.PerMetre*.1f;
+        public float BridgeMetres => Path.BridgeLength(Start,End);
+        float Billable => Length+2*BridgeMetres;
+        public int Price => (int)Math.Ceiling(Billable*Path.Spec.PerMetre);
+        public float Monthly => Billable*Path.Spec.PerMetre*.1f;
+        // Estimate at the current span length. The tool quotes the fitted replacement
+        // because a wider deck may reach the shore at a different station.
         public int UpgradeCost(RoadKind kind) =>
-            (int)Math.Ceiling(Length*Math.Max(0,RoadSpec.Get(kind).PerMetre-Path.Spec.PerMetre));
+            (int)Math.Ceiling(Billable*Math.Max(0,RoadSpec.Get(kind).PerMetre-Path.Spec.PerMetre));
+        internal int UpgradeCost(RoadPath replacement) =>
+            BridgeMetres>0 || replacement.Bridges.Count>0 ? Math.Max(0,replacement.Cost-Price) :
+            UpgradeCost(replacement.Kind);
 
         internal RoadEdge(RoadNode from, RoadNode to, RoadPath path, float start, float end)
         {
@@ -159,6 +185,7 @@ namespace Metropolis.Foundation
         public bool CanRedo => future.Count!=0;
         public V ChangeMin { get; private set; }
         public V ChangeMax { get; private set; }
+        public bool HasBridges { get; private set; }
         public int RaisedLevels { get; private set; }
         public int RecutCount { get; private set; }
         public readonly HashSet<int> DirtyBatches=new HashSet<int>();
@@ -240,34 +267,20 @@ namespace Metropolis.Foundation
         }
 
         static float Cross(V a,V b) => a.X*b.Y-a.Y*b.X;
-        static bool Outside(V p) => !(Math.Abs(p.X)<=RegionMap.Limit && Math.Abs(p.Y)<=RegionMap.Limit);
-        public RoadError Check(RoadPath path) => Validate(path,default,path.Cost);
+        readonly BridgePlanner bridges=new BridgePlanner();
+        public RoadError Check(RoadPath path) => Validate(path,default,out _);
 
-        RoadError Validate(RoadPath path,RoadEdge replacing,int cost)
+        RoadError Validate(RoadPath path,RoadEdge replacing,out int cost)
         {
+            cost=0;
+            if(splits.ContainsKey(path)) return RoadError.Conflict;
+            path.Spans.Clear();
             float half=path.Spec.Width*.5f;
-            if (path.Length<Math.Max(8,half*1.5f)) return RoadError.Short;
-            if (path.Level<0 || path.Level>12) return RoadError.Level;
-            var pts=path.Points;
-            float previous=0;
-            V last=V.Zero;
-            for (int i=0;i<pts.Count;i++)
-            {
-                V p=pts[i], step=i==0?pts[1]-p:p-pts[i-1];
-                V dir=V.Normalize(step);
-                if (i>1 && (dir-last).Length()*half > step.Length()*.85f) return RoadError.Bend;
-                last=dir;
-                V right=new V(dir.Y,-dir.X);
-                for (float offset=-half;offset<=half;offset+=2)
-                {
-                    V q=p+offset*right;
-                    if (Outside(q)) return RoadError.Bounds;
-                    if (height(q.X,q.Y)<=0) return RoadError.Water;
-                }
-                float y=height(p.X,p.Y);
-                if (i>0 && Math.Abs(y-previous)>step.Length()*.35f) return RoadError.Grade;
-                previous=y;
-            }
+            if(path.Length<Math.Max(8,half*1.5f)) return RoadError.Short;
+            if(path.Level<0 || path.Level>12) return RoadError.Level;
+            var plan=bridges.Plan(path,height);
+            if(plan!=RoadError.None) { path.Spans.Clear(); return plan; }
+            cost=replacing.Path==null ? path.Cost : replacing.UpgradeCost(path);
             cuts.Clear();
             contacts.Clear();
             foreach (var other in paths)
@@ -403,6 +416,7 @@ namespace Metropolis.Foundation
                     if (validate)
                     {
                         if (a.Level!=b.Level) return RoadError.Level;
+                        if(a.DeckAt(x).Weight>0 || b.DeckAt(y).Weight>0) return RoadError.BridgeJunction;
                         float ax=Math.Min(x,a.Length-x), by=Math.Min(y,b.Length-y);
                         if (ax>.05f && ax<clearance*.55f || by>.05f && by<clearance*.55f)
                             return RoadError.Conflict;
@@ -493,12 +507,15 @@ namespace Metropolis.Foundation
         }
 
         public RoadError Upgrade(RoadEdge edge,RoadKind kind,bool commit=true)
+            => Upgrade(edge,kind,commit,out _,out _);
+
+        public RoadError Upgrade(RoadEdge edge,RoadKind kind,bool commit,out RoadPath segment,out int cost)
         {
+            segment=null; cost=0;
             if(!edges.Contains(edge)) return RoadError.Conflict;
+            segment=edge.Path.Slice(edge.Start,edge.End,kind);
             if(kind==edge.Path.Kind) return RoadError.SameKind;
-            var segment=edge.Path.Slice(edge.Start,edge.End,kind);
-            int cost=edge.UpgradeCost(kind);
-            RoadError error=Validate(segment,edge,cost);
+            RoadError error=Validate(segment,edge,out cost);
             if(commit && error==RoadError.None) Replace(edge,segment,cost);
             return error;
         }
@@ -621,9 +638,10 @@ namespace Metropolis.Foundation
         readonly RoadJunction junction=new RoadJunction();
         void Rebuild()
         {
-            nodes.Clear(); edges.Clear(); incident.Clear(); nodeIndex.Clear(); RecutCount=RaisedLevels=0;
+            nodes.Clear(); edges.Clear(); incident.Clear(); nodeIndex.Clear(); RecutCount=RaisedLevels=0; HasBridges=false;
             foreach(var path in paths)
             {
+                HasBridges|=path.Bridges.Count>0;
                 if(path.Level>0) RaisedLevels|=1<<path.Level;
                 // Expensive polyline intersections are invalidated spatially.
                 // Reassemble adjacency in path order for deterministic undo.

@@ -105,7 +105,16 @@ namespace Metropolis.Foundation
                     if(!(Extend(a.Index) | Extend(b.Index))) return false;
                     clear=false;
                 }
-                if(clear) return true;
+                if(clear)
+                {
+                    for(int i=0;i<legs.Count;i++)
+                    {
+                        var leg=legs[i];
+                        float end=leg.Start+Math.Sign(leg.End-leg.Start)*(setbacks[i]+4);
+                        if(leg.Path.BridgeLength(Math.Min(leg.Start,end),Math.Max(leg.Start,end))>0) return false;
+                    }
+                    return true;
+                }
             }
 
             bool Extend(int index)

@@ -24,10 +24,10 @@ namespace Metropolis.Foundation
         public RoadGeometry(RegionMap terrain) => map=terrain;
         public void Clear() { Vertices.Clear(); Indices.Clear(); }
         static V Normal(V d) => new V(-d.Y,d.X);
-        void Add(V p,float lift,int color,byte opacity=255)
+        void Add(V p,float lift,int color,byte opacity=255,DeckSample deck=default)
         {
             float ground=map.Surface(p.X,p.Y,out int plane);
-            Vertices.Add(new Vertex(p,ground+.28f+lift,color,opacity,plane));
+            Vertices.Add(new Vertex(p,deck.Surface(ground)+.28f+lift,color,opacity,deck.Weight>=1 ? -1 : plane));
         }
 
         void Face(int a,int b,int c)
@@ -160,7 +160,7 @@ namespace Metropolis.Foundation
                 {
                     float offset=j==count ? right : left+(right-left)*j/count;
                     bool seam=rgb==Sidewalk && j==(left<0 ? count : 0);
-                    Add(section.Offset(offset),level+(seam?0:lift),rgb,alpha);
+                    Add(section.Offset(offset),level+(seam?0:lift),rgb,alpha,section.Deck);
                 }
                 // Advance whichever row has the next transverse sample.
                 if(segments!=0)
@@ -208,14 +208,23 @@ namespace Metropolis.Foundation
         {
             float ground=map.Surface(p.X,p.Y)+level+.36f;
             int k=Vertices.Count;
-            Vertices.Add(new Vertex(p,ground+6.3f,0xb1c977,255));
-            Vertices.Add(new Vertex(p,ground,0x414936,255));
+            Vertices.Add(new Vertex(p,ground+6.3f,0x8c9e59,255));
+            Vertices.Add(new Vertex(p,ground+2,0x273f32,255));
             for(int i=0;i<6;i++)
             {
                 V dir=Unit(i*MathF.PI/3);
-                Vertices.Add(new Vertex(p+dir*1.8f,ground+3.4f,dir.X<0?0x8db35c:0x3e7447,255));
-                int n=k+2+i,m=k+2+(i+1)%6;
-                Face(k,n,m); Face(k+1,m,n);
+                Vertices.Add(new Vertex(p+dir*1.51f,ground+5.3f,dir.X<0?0x728c4a:0x496d44,255));
+                Vertices.Add(new Vertex(p+dir*1.8f,ground+3.4f,dir.X<0?0x4c693c:0x274d3b,255));
+                int n=k+2+2*i,m=k+2+2*((i+1)%6);
+                Triangle(k,n,m); Triangle(n,m,n+1); Triangle(n+1,m,m+1); Triangle(k+1,m+1,n+1);
+            }
+            for(int i=0;i<3;i++)
+            {
+                V q=p+Unit(i*MathF.PI*2/3)*.16f;
+                Vertices.Add(new Vertex(q,ground-.12f,0x41382f,255));
+                Vertices.Add(new Vertex(q,ground+2.5f,0x594735,255));
+                int n=k+14+2*i,m=k+14+2*((i+1)%3);
+                Triangle(n,m,n+1); Triangle(n+1,m,m+1);
             }
         }
 
@@ -227,6 +236,7 @@ namespace Metropolis.Foundation
             float a=closed ? 0 : firstTrim;
             float b=ribbon.Length-(closed ? 0 : lastTrim);
             Strip(a,b,-w*Curb,w*Curb,Asphalt,0);
+            if(level>0 || ribbon.HasBridge) Structure(a,b,w);
             if(level>0 && !closed)
             {
                 var first=ribbon[0];
@@ -242,17 +252,6 @@ namespace Metropolis.Foundation
             foreach(int s in Sides)
             {
                 float side=w*s, margin=w*Curb*s;
-                if(level>0)
-                {
-                    V last=ribbon.At(a).Offset(side);
-                    for(int i=ribbon.Next(a);i<ribbon.Count && ribbon.Distance(i)<b;i++)
-                    {
-                        V next=ribbon[i].Offset(side);
-                        Wall(last,next,level);
-                        last=next;
-                    }
-                    Wall(last,ribbon.At(b).Offset(side),level);
-                }
                 Strip(a,b,Math.Min(side,margin),Math.Max(side,margin),Sidewalk,.11f);
                 Strip(a,b,margin*.91f-.115f,margin*.91f+.115f,Stripe,.1f);
                 if(spec.Lanes==4) Dashes(side*(median?.44f:.37f),.12f);
@@ -264,7 +263,7 @@ namespace Metropolis.Foundation
                 float inset=closed ? 0 : 4;
                 Strip(a+inset,b-inset,-2,2,0x80a361,.12f);
                 for(float d=a+(closed ? spacing*.5f : 9);d<b-(closed ? 0 : 6);d+=spacing)
-                    Tree(ribbon.At(d).Centre,level);
+                    if(ribbon.At(d).Deck.Weight==0) Tree(ribbon.At(d).Centre,level);
             }
             else if(spec.Lanes==4)
             {
@@ -312,7 +311,8 @@ namespace Metropolis.Foundation
                 float step=V.Distance(previous,p);
                 while(next<travelled+step && next<total-3)
                 {
-                    Tree(V.Lerp(previous,p,(next-travelled)/step),level);
+                    if(ribbon[i].Deck.Weight==0 && ribbon[i-1].Deck.Weight==0)
+                        Tree(V.Lerp(previous,p,(next-travelled)/step),level);
                     next+=spacing;
                 }
                 travelled+=step;
@@ -325,6 +325,80 @@ namespace Metropolis.Foundation
         {
             for(float x=-half*.68f;x<half*.68f;x+=1.15f)
                 Strip(d,d+2.4f,x,x+.59f,Stripe,.21f);
+        }
+
+        // The underside, fascia and parapets follow the same rows as the carriageway.
+        // Only ordinary raised roads use solid retaining walls down to the ground.
+        void Structure(float start,float end,float half)
+        {
+            var a=ribbon.At(start);
+            float run=0;
+            for(int i=ribbon.Next(start);i<ribbon.Count;i++)
+            {
+                float d=Math.Min(end,ribbon.Distance(i));
+                var b=d==end ? ribbon.At(d) : ribbon[i];
+                if(a.Deck.Weight>0 || b.Deck.Weight>0)
+                {
+                    if(level>0 && a.Deck.Weight==0) Wall(a.Offset(-half),a.Offset(half),level);
+                    if(level>0 && b.Deck.Weight==0) Wall(b.Offset(-half),b.Offset(half),level);
+                    Band(a,b,-half,-1.12f,half,-1.12f,0x424947);
+                    foreach(int side in Sides)
+                    {
+                        float edge=side*half, inside=edge-side*.32f;
+                        Band(a,b,edge,-1.12f,edge,-.24f,side>0?0x757976:0x606764);
+                        Band(a,b,edge,-.24f,edge,.48f,0xabb0ad);
+                        Band(a,b,inside,.12f,inside,.48f,0x767d7b);
+                        Band(a,b,edge,.48f,inside,.48f,0xd0d1c8);
+                        Band(a,b,edge,.94f,inside,.94f,0xc6cecd);
+                        Band(a,b,edge,.78f,edge,.94f,0x737d7f);
+                        if(i%2==0) Post(b,edge-side*.15f,.46f,.8f,.08f,.08f);
+                    }
+                    run+=V.Distance(a.Centre,b.Centre);
+                    if(run>=32 && b.Deck.Weight>=1)
+                    {
+                        float floor=map.Height(b.Centre.X,b.Centre.Y)-b.Deck.Height-level;
+                        if(floor< -2.8f)
+                        {
+                            Post(b,0,-2,-1.1f,half*.86f,1.4f);
+                            if(half<7) Post(b,0,floor-3,-2,1.25f,1);
+                            else foreach(int side in Sides) Post(b,side*half*.53f,floor-4,-2,1.3f,1);
+                        }
+                        run=0;
+                    }
+                }
+                else
+                {
+                    run=0;
+                    if(level>0) foreach(int side in Sides) Wall(a.Offset(side*half),b.Offset(side*half),level);
+                }
+                if(d>=end) break;
+                a=b;
+            }
+        }
+
+        void Band(RoadRibbon.Section a,RoadRibbon.Section b,float x,float y,float u,float v,int color)
+        {
+            int k=Vertices.Count;
+            Add(a.Offset(x),level+y,color,255,a.Deck);
+            Add(a.Offset(u),level+v,color,255,a.Deck);
+            Add(b.Offset(u),level+v,color,255,b.Deck);
+            Add(b.Offset(x),level+y,color,255,b.Deck);
+            Triangle(k,k+1,k+2); Triangle(k,k+2,k+3);
+        }
+
+        void Post(RoadRibbon.Section row,float offset,float bottom,float top,float width,float depth)
+        {
+            V p=row.Offset(offset), across=V.Normalize(row.Across), along=Normal(across);
+            float y=row.Deck.Surface(map.Surface(p.X,p.Y))+level+.28f;
+            for(int i=0;i<4;i++)
+            {
+                V a=p+across*(i<2 ? width : -width)+along*(i==1 || i==2 ? depth : -depth);
+                int k=Vertices.Count, color=i%2==0?0x767d7b:0x555e60;
+                Vertices.Add(new Vertex(a,y+bottom,color,255));
+                Vertices.Add(new Vertex(a,y+top,color,255));
+                int next=i==3 ? k-6 : k+2;
+                Triangle(k,k+1,next); Triangle(next,k+1,next+1);
+            }
         }
 
         void Wall(V p,V q,float level)

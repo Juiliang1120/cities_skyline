@@ -115,6 +115,8 @@ namespace Metropolis.Foundation
                 var caption=button.Q<Label>(button.name+"Caption");
                 if(caption!=null && !button.ClassListContains("thumbnail")) button.tooltip=caption.text;
             }
+            tools["road"].tooltip=L("Draw between dry banks to build a bridge · 3× on the span",
+                "從陸地拉到對岸即可架橋，橋段造價為一般道路的 3 倍");
             tools["demo"].tooltip=L("Remove one segment · no refund","拆除單一路段，不退款");
             tools["chain"].tooltip=L("Continue from the last endpoint · Esc to stop","從終點繼續鋪設，Esc 結束");
             tools["upgrade"].tooltip=L("Replace one segment · pay the difference · no refund","替換單一路段，補造價差額，降級不退款");
@@ -163,6 +165,8 @@ namespace Metropolis.Foundation
             labels["height"].text=spec.Speed+" km/h";
             SetArt(root.Q("segmentProfile"),"section"+kind);
             Text("segmentSize",spec.Lanes+" lanes",spec.Lanes+" 車道");
+            if(edge.BridgeMetres>0)
+                labels["segmentSize"].text+=" · "+L("Bridge","橋長")+$" {edge.BridgeMetres:F0} m";
             labels["segmentWidth"].text=spec.Width+" m";
             Text("segmentPrice","Build value","路段造價");
             labels["segmentValue"].text="$ "+edge.Price.ToString("N0");
@@ -220,7 +224,9 @@ namespace Metropolis.Foundation
         }
 
         string Reason(RoadError error) => error switch {
-            RoadError.None=>string.Empty, RoadError.Water=>L("Cannot build on water","無法建於水上"),
+            RoadError.None=>string.Empty, RoadError.Water=>L("Both ends need dry land","兩端須完整落在陸地"),
+            RoadError.Approach=>L("Extend bridge approaches","請延長兩岸引道"),
+            RoadError.BridgeJunction=>L("Keep junctions off bridges","橋面不可設路口"),
             RoadError.Junction=>L("Extend road or widen angle","請延長道路或加大夾角"),
             RoadError.SameKind=>L("Already this type","已是此路型"),
             RoadError.Short=>L("Too short","路段太短"), RoadError.Bounds=>L("Outside map","超出地圖"),
@@ -315,9 +321,10 @@ namespace Metropolis.Foundation
             }
             bool quote=roads.Drawing&&!roads.NeedsHandle;
             int cost=quote?roads.Preview.Cost:0, degrees=Mathf.RoundToInt(roads.Degrees);
-            if(cost!=lastCost||lastError!=roads.Error||lastAngle!=degrees)
+            int span=quote ? Mathf.RoundToInt(roads.Preview.BridgeMetres) : 0;
+            if(cost!=lastCost||lastError!=roads.Error||lastAngle!=degrees||span!=lastSpan)
             {
-                lastCost=cost; lastAngle=degrees; lastError=roads.Error;
+                lastSpan=span; lastCost=cost; lastAngle=degrees; lastError=roads.Error;
                 string length=quote?$"{roads.Preview.Length:F0} m":"";
                 if(quote)
                 {
@@ -326,12 +333,13 @@ namespace Metropolis.Foundation
                     labels["distance"].text=length+"   "+degrees+"°";
                     labels["cost"].text="$ "+cost.ToString("N0");
                 }
-                labels["metres"].text=length;
+                labels["metres"].text=span>0 ? length+" · "+L("Bridge","橋長")+$" {span} m" : length;
                 labels["reason"].text=Reason(lastError);
             }
             PositionMeasure(at,quote||roads.Error!=RoadError.None);
         }
 
+        int lastSpan;
         float lastLength;
         void PositionMeasure(Vector2 at,bool visible)
         {

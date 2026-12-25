@@ -49,6 +49,33 @@ static class Program
         Console.WriteLine("PASS Jade Inlet road construction, rejection, topology, mesh indices and rollback");
     }
 
+    static void CheckBridge(RegionMap map)
+    {
+        var graph=new RoadNetwork(map.NaturalHeight);
+        var path=new RoadPath();
+        var mesh=new RoadGeometry(map);
+        void Preview()
+        {
+            path.Trace(new V(380,0),null,new V(-400,0),RoadKind.Boulevard,0);
+            Require(graph.Check(path)==RoadError.None && path.BridgeMetres>0,"Bridge preview");
+            mesh.Clear();
+            mesh.Preview(path,false);
+        }
+        var times=new double[500];
+        for(int i=0;i<50;i++) Preview();
+        long bytes=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<times.Length;i++)
+        {
+            long start=Stopwatch.GetTimestamp();
+            Preview();
+            times[i]=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
+        bytes=GC.GetAllocatedBytesForCurrentThread()-bytes;
+        Require(bytes==0,"Managed allocations in warmed bridge preview");
+        Array.Sort(times);
+        Console.WriteLine($"PASS 500 bridge previews, P50 {times[249]:F3} ms, P95 {times[474]:F3} ms, P99 {times[494]:F3} ms, {bytes} B");
+    }
+
     // Isolate CPU geometry from terrain grading, Unity uploads and rendering.
     static void CheckLocalMeshes(RegionMap map)
     {
@@ -171,6 +198,7 @@ static class Program
         var map = new RegionMap();
         ms=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         CheckRoads(map);
+        CheckBridge(map);
         CheckTraffic();
         CheckLocalMeshes(map);
         var second = new RegionMap();

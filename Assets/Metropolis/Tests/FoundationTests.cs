@@ -232,6 +232,51 @@ namespace Metropolis.Foundation.Tests
         }
 
         [Test]
+        public void TaipeiCrossesKeelungRiverOnAllFourRoadTypes()
+        {
+            var map=new RegionMap(new TaipeiTerrain(TaipeiBytes()));
+            foreach(RoadKind kind in Enum.GetValues(typeof(RoadKind)))
+            {
+                var graph=new RoadNetwork(map.NaturalHeight);
+                var path=new RoadPath();
+                path.Trace(new System.Numerics.Vector2(0,-160),null,new System.Numerics.Vector2(0,-950),kind,0);
+                Assert.AreEqual(RoadError.None,graph.Build(path));
+                Assert.AreEqual(1,path.Bridges.Count);
+                Assert.GreaterOrEqual(path.DeckAt(280).Surface(0),6);
+                map.Grade(graph);
+                Assert.AreEqual(map.NaturalHeight(0,-440),map.Height(0,-440));
+            }
+        }
+
+        [Test]
+        public void TaipeiCurvedBridgeFitsLeveeAndExtendsTheDemoNetwork()
+        {
+            var map=new RegionMap(new TaipeiTerrain(TaipeiBytes()));
+            var graph=new RoadNetwork(map.NaturalHeight);
+            TrafficExample.Build(graph,()=>map.Grade(graph));
+            var path=new RoadPath();
+            path.Trace(new System.Numerics.Vector2(440,-290),new System.Numerics.Vector2(440,-625),
+                new System.Numerics.Vector2(278,-975),RoadKind.Avenue,0);
+            Assert.AreEqual(RoadError.None,graph.Check(path));
+            var quote=path.Cost;
+            var budget=graph.Funds;
+            Assert.Greater(path.BridgeMetres,200);
+            Assert.AreEqual(RoadError.None,graph.Build(path));
+            map.Grade(graph);
+            Assert.AreEqual(budget-quote,graph.Funds);
+            var bridge=graph.Paths[7];
+            Assert.AreEqual(RoadError.Conflict,graph.Check(bridge));
+            Assert.AreEqual(path.BridgeMetres,bridge.BridgeMetres);
+            var mesh=new RoadGeometry(map);
+            mesh.Render(graph,false);
+            Assert.IsTrue(mesh.Indices.TrueForAll(i=>i>=0 && i<mesh.Vertices.Count));
+            Assert.AreEqual(3,new TrafficSimulation(graph).EntranceCount);
+            Assert.IsTrue(graph.Undo());
+            Assert.AreEqual(budget,graph.Funds);
+            Assert.IsFalse(graph.HasBridges);
+        }
+
+        [Test]
         public void TaipeiRejectsInvalidSurveyData()
         {
             Assert.Throws<System.IO.InvalidDataException>(()=>new TaipeiTerrain(Array.Empty<byte>()));

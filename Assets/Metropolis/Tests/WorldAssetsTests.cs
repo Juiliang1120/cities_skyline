@@ -44,6 +44,44 @@ namespace Metropolis.Foundation.Tests
         }
 
         [Test]
+        public void InspectionRayHitsBridgeBeforeWater()
+        {
+            var host=new GameObject("Bridge picking check");
+            var target=new RenderTexture(1600,900,16);
+            try
+            {
+                var camera=host.AddComponent<Camera>();
+                camera.enabled=false;
+                camera.targetTexture=target;
+                var map=new RegionMap();
+                var network=new RoadNetwork(map.NaturalHeight);
+                var path=new RoadPath();
+                path.Trace(new System.Numerics.Vector2(-400,0),null,
+                    new System.Numerics.Vector2(380,0),RoadKind.Alley,0);
+                Assert.AreEqual(RoadError.None,network.Build(path));
+                var orbit=new SurveyCamera(camera,map);
+                orbit.Focus(0,0);
+                orbit.Zoom(-.8f);
+                orbit.Zoom(-.8f);
+                orbit.Move(1,true);
+                float deck=path.DeckAt(400).Height+.28f;
+                var screen=camera.WorldToScreenPoint(new Vector3(0,deck,0));
+                var uv=new Vector2(screen.x/target.width,1-screen.y/target.height);
+                Assert.IsTrue(orbit.Pick(uv,out var point,network));
+                Assert.AreEqual(deck,point.y,.05f);
+                Assert.AreEqual(0,point.z,.05f);
+                Assert.IsTrue(network.Undo());
+                Assert.IsTrue(orbit.Pick(uv,out point,network));
+                Assert.Less(point.y,deck-1);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(target);
+            }
+        }
+
+        [Test]
         public void HudImportsWithAllControlsAndTheme()
         {
             var tree = Resources.Load<VisualTreeAsset>("Atlas/World");

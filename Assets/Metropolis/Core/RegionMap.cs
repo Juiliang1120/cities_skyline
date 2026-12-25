@@ -57,6 +57,7 @@ namespace Metropolis.Foundation
                 float step=path.Length/count;
                 for(int i=0;i<count;i++)
                 {
+                    if(path.DeckAt((i+.5f)*step).Weight>=1) continue;
                     V p=path.At((i+.5f)*step);
                     float target=NaturalHeight(p.X,p.Y);
                     int x0=Math.Max(west,Grid(p.X-radius)),x1=Math.Min(east,Grid(p.X+radius));
