@@ -66,10 +66,18 @@ Shader "Metropolis/Road"
                 else if(kind==2)
                 {
                     float3 stone=Detail(p*4.);
-                    rgb*=.91+.11*stone.r+.06*Detail(p*.45).b;
+                    // Filter slab joints to subpixel coverage at planning distances.
+                    float2 slab=p/1.25;
+                    float2 span=max(fwidth(slab),float2(.001,.001));
+                    float2 joint=1.-smoothstep(float2(0.,0.),span+.018,abs(frac(slab+.5)-.5));
+                    float2 coverage=joint*saturate(.025/span);
+                    rgb*=.91+.085*stone.r+.045*Detail(p*.45).b-.16*max(coverage.x,coverage.y);
                 }
                 else if(kind==3) rgb*=.88+.19*Detail(p*3.).g;
                 else if(kind==4) light=lerp(light,float3(1.,1.,1.),.10+.19*(1.-_AtlasSun.w));
+                // Soft sky fill keeps the street hierarchy readable in moonlight.
+                float night=1.-_AtlasSun.w;
+                if(kind==1 || kind==2) light+=float3(.145,.133,.099)*night;
                 return AerialPerspective(rgb*light,dist);
             }
 

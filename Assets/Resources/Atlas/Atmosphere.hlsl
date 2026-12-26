@@ -50,10 +50,13 @@ float3 Leaves(float3 rgb,float3 p,float2 radial)
     float3 n=Upward(radial);
     float3 w=n*n;
     float3 clump=Detail(p.xz*1.9)*w.y+Detail(p.xy*1.9)*w.z+Detail(p.zy*1.9)*w.x;
-    float3 leaf=Detail((p.xz-p.y*float2(.82,.35))*6.4+clump.xy);
+    // Use all three axes for the smaller leaves too, avoiding stretched streaks.
+    float3 leaf=Detail(p.xz*7.+clump.xy)*w.y+Detail(p.xy*7.+clump.yz)*w.z+Detail(p.zy*7.+clump.zx)*w.x;
     float sun=saturate(dot(n,_AtlasSun.xyz));
-    rgb*=1.+.52*clump.x+.32*leaf.y+.22*clump.z;
-    rgb+=float3(.16,.15,.049)*max(0.,clump.y+leaf.z);
+    float luma=dot(rgb,float3(.25,.65,.10));
+    rgb=lerp(rgb,float3(.89,1.09,.74)*luma,.26);
+    rgb*=1.+.32*clump.x+.42*leaf.y+.15*clump.z;
+    rgb+=float3(.088,.094,.032)*max(0.,clump.y+leaf.z);
     float3 lit=rgb*DayTint()*lerp(.92,.66+.56*sun,_AtlasSun.w);
     return lit+float3(.072,.054,.009)*sun*sun*_AtlasTwilight.w;
 }

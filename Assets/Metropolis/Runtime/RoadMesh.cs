@@ -35,6 +35,18 @@ namespace Metropolis.Foundation
         }
 
         public void Clear() { Shape.Clear(); mesh.Clear(); }
+        // Keep the geometry's surface identifiers independent of the display palette.
+        static int SurfaceColor(int rgb) => rgb switch
+        {
+            0x555e63 => 0x4f575c,
+            0xc9c8bb => 0xbdbaae,
+            0xabb0ad => 0x9ea3a0,
+            0xf5cd80 => 0xedc36a,
+            0x80a361 => 0x6f9455,
+            0xc6cecd => 0xb8bcb8,
+            _ => rgb
+        };
+
         public void Upload()
         {
             vertices.Clear(); colors.Clear(); surface.Clear();
@@ -43,7 +55,8 @@ namespace Metropolis.Foundation
                 vertices.Add(new Vector3(v.Point.X,v.Y,v.Point.Y));
                 int finish=preview ? 0 : traffic ? (v.Alpha==255 ? 7 : 0) : v.Finish;
                 surface.Add(new Vector3(finish,v.LeafDirection.X,v.LeafDirection.Y));
-                colors.Add(new Color32((byte)(v.Rgb>>16),(byte)(v.Rgb>>8),(byte)v.Rgb,v.Alpha));
+                int rgb=preview || traffic || v.Foliage ? v.Rgb : SurfaceColor(v.Rgb);
+                colors.Add(new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,v.Alpha));
             }
             mesh.Clear();
             mesh.SetVertices(vertices); mesh.SetColors(colors); mesh.SetUVs(0,surface);

@@ -56,9 +56,9 @@ Shader "Metropolis/Coast"
                         float alignment = saturate(dot(reflect(-view,n),_AtlasSun.xyz));
                         float shine = pow(alignment,68.);
                         float shore = exp(min(0.,h)*.28);
-                        rgb = lerp(float3(.095,.205,.26),float3(.285,.43,.435),shore);
+                        rgb = lerp(float3(.129,.286,.353),float3(.498,.639,.604),shore);
                         rgb = lerp(rgb,float3(.71,.8,.84),.13+.55*fresnel);
-                        rgb += .12*waves.z+.09*chop.z+.045*grain.z+.045*fieldNoise.z+.39*shine*_AtlasSun.w;
+                        rgb += .085*waves.z+.065*chop.z+.035*grain.z+.045*fieldNoise.z+.39*shine*_AtlasSun.w;
                         rgb = lerp(rgb,float3(.73,.77,.68),.44*smoothstep(-.45,0.,h+.14*waves.x));
                         rgb*=DayTint();
                         // A soft band of reflected sky around the bright wave crests.
@@ -68,7 +68,7 @@ Shader "Metropolis/Coast"
                     else
                     {
                         float3 blades = Detail(rotated*3.6+grain.yz);
-                        float moisture = fieldNoise.r*.09+grain.g*.06;
+                        float moisture = fieldNoise.r*.075+grain.g*.045;
                         rgb += float3(.93,.84,.49)*moisture+.07*blades.b;
                         rgb *= 1.+.09*fieldNoise.z+.13*grain.r+.08*blades.r;
                         rgb*=Sunlight(Upward(i.data.zw),ShadeAt(p));

@@ -100,7 +100,7 @@ namespace Metropolis.Foundation
                     map.NaturalHeight(x, z-8) - map.NaturalHeight(x, z+8)).normalized;
                 Color ground=Ground(x,z,h,n);
                 if (i % 2 == 0 && j % 2 == 0 && u < side && v < side)
-                    Overview.SetPixel(i/2, j/2, h <= 0 ? Color.Lerp(Rgb(0x264857), Rgb(0x729089), 1+h/9) : ground);
+                    Overview.SetPixel(i/2, j/2, h <= 0 ? Color.Lerp(Rgb(0x21495a), Rgb(0x7fa39a), 1+h/9) : ground);
                 // Only the island has an entirely submerged perimeter.
                 if(map.Survey==null)
                 {
@@ -137,12 +137,12 @@ namespace Metropolis.Foundation
         {
             float moisture=.5f+.34f*RegionMap.Noise(x/210,z/210)+.22f*RegionMap.Noise(x/64,z/64);
             float density=Mathf.SmoothStep(0,1,Mathf.Clamp01((Woodland(x,z)+h*.004f-.12f)*1.8f));
-            Color grass=Color.Lerp(Rgb(0x9b9968),Rgb(0x547758),moisture);
-            Color ground=Color.Lerp(grass,Rgb(0x365747),density*.82f);
+            Color grass=Color.Lerp(Rgb(0xa39f6a),Rgb(0x5a7d55),moisture);
+            Color ground=Color.Lerp(grass,Rgb(0x34533f),density*.82f);
             float stone=Mathf.Max((h-180)/175,(1-n.y)*3.3f);
-            ground=Color.Lerp(ground,Rgb(0x807e70),stone);
+            ground=Color.Lerp(ground,Rgb(0x857f72),stone);
             float beach=map.Survey==null ? (h-.3f)/4 : h/2.2f;
-            ground=Color.Lerp(Rgb(map.Survey==null ? 0xb7ac8a : 0x8e896b),ground,
+            ground=Color.Lerp(Rgb(map.Survey==null ? 0xc2b48c : 0x8a8468),ground,
                 Mathf.SmoothStep(0,1,Mathf.Clamp01(beach)));
             return ground;
         }
@@ -205,13 +205,13 @@ namespace Metropolis.Foundation
             float h=6+12*Random01();
             bool pine=Random01()<(p.y>72 ? .7f : .22f);
             float radius=h*(pine ? .19f : .32f);
-            Color crown=Color.Lerp(Rgb(0x204a3c),pine ? Rgb(0x547953) : Rgb(0x839343),Random01());
+            Color crown=Color.Lerp(Rgb(0x204a3c),pine ? Rgb(0x547953) : Rgb(0x7c9142),Random01());
             float angle=Random01()*6.283185f;
             var canopy=new RoadGeometry.Canopy(new V(p.x,p.z),h,radius);
             Shadows.Add(canopy);
             if(roads) locations.Add(canopy);
             int start=points.Count;
-            Add(p+Vector3.up*h,Tint(crown,1.29f),p.y,1);
+            Add(p+Vector3.up*h,Tint(crown,1.16f),p.y,1);
             Add(p+Vector3.up*(h*.18f),Tint(crown,.43f),p.y,1);
             // Keep the same number of random draws per tree as the original map.
             for(int i=0;i<Sectors;i++)
@@ -221,7 +221,7 @@ namespace Metropolis.Foundation
                 float waviness=i<3 ? Random01() : k;
                 float r=radius*(.83f+.33f*f);
                 Add(p+top*r*(pine?.37f:.73f)+Vector3.up*(h*(.69f+.17f*g)),
-                    Tint(crown,1.02f+.19f*k),p.y,1,top*.68f);
+                    Tint(crown,.97f+.14f*k),p.y,1,top*.68f);
                 Add(p+mid*radius*(pine?.79f:1.08f)*(1.14f-.3f*f)+Vector3.up*(h*(.43f+.17f*waviness)),
                     Tint(crown,.82f+.16f*g),p.y,1,mid*.97f);
                 Add(p+low*r*(pine?1f:.84f)+Vector3.up*(h*((pine?.20f:.29f)+.12f*g)),

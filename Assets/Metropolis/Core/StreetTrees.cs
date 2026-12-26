@@ -36,12 +36,12 @@ namespace Metropolis.Foundation
                 // Soil and a narrow stone collar conform to the local grade.
                 const int sides=10;
                 int start=Vertices.Count;
-                Add(p,level+.43f,0x372c23);
+                Add(p,level+.43f,0x5c4b3a);
                 for(int i=0;i<sides;i++)
                 {
                     V axis=Unit(i*(2*MathF.PI/sides));
-                    Add(p+axis*.65f,level+.43f,0x605042);
-                    Add(p+axis*.76f,level+.46f,0x958e7d);
+                    Add(p+axis*.65f,level+.43f,0x776448);
+                    Add(p+axis*.76f,level+.46f,0x8c8777);
                     int n=start+1+i*2,m=start+1+((i+1)%sides)*2;
                     Triangle(start,n,m); Triangle(n,n+1,m); Triangle(m,n+1,m+1);
                 }
@@ -77,7 +77,7 @@ namespace Metropolis.Foundation
             {
                 const int sides=6;
                 int start=Vertices.Count;
-                Leaf(centre,y+half,V.Zero,1.26f);
+                Leaf(centre,y+half,V.Zero,1.16f);
                 Leaf(centre,y-half,V.Zero,.44f);
                 for(int i=0;i<sides;i++)
                 {
@@ -87,6 +87,27 @@ namespace Metropolis.Foundation
                     Leaf(centre+low*(r*(.79f+.32f*Next())),y-half*(.21f+.3f*Next()),low*.97f,.59f+.2f*Next());
                     int n=start+2+i*2,m=start+2+((i+1)%sides)*2;
                     Triangle(start,n,m); Triangle(n,m,n+1); Triangle(n+1,m,m+1); Triangle(start+1,m+1,n+1);
+                }
+                // Small outer sprays share the crown's shading and batch. Do not
+                // consume any random samples that would move the other branches.
+                for(int i=0;i<4;i++)
+                {
+                    float phase=angle+(i+.15f)*MathF.PI*.5f+light;
+                    V axis=Unit(phase),across=Normal(axis);
+                    V tip=centre+axis*(r*.83f);
+                    float z=y+half*(.11f+.36f*MathF.Cos(phase*3));
+                    int a=Vertices.Count;
+                    Leaf(tip,z+half*.56f,axis*.49f,1.05f);
+                    Leaf(tip,z-half*.55f,axis*.83f,.56f);
+                    Leaf(tip+axis*(r*.46f),z,axis*.96f,.85f);
+                    Leaf(tip+across*(r*.48f),z+half*.15f,axis*.63f+across*.51f,.94f);
+                    Leaf(tip-axis*(r*.45f),z,axis*.29f,.81f);
+                    Leaf(tip-across*(r*.45f),z-half*.09f,axis*.69f-across*.51f,.72f);
+                    for(int j=0;j<4;j++)
+                    {
+                        int n=a+2+j,m=a+2+(j+1)%4;
+                        Triangle(a,n,m); Triangle(a+1,m,n);
+                    }
                 }
                 void Leaf(V point,float h,V direction,float value)
                 {
