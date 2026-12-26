@@ -53,13 +53,17 @@ Shader "Metropolis/Coast"
                         float3 n = normalize(float3(slope.x,1.,slope.y));
                         float3 view = normalize(_WorldSpaceCameraPos-i.world);
                         float fresnel = pow(1.-saturate(dot(n,view)),3.);
-                        float shine = pow(saturate(dot(reflect(-view,n),_AtlasSun.xyz)),68.);
+                        float alignment = saturate(dot(reflect(-view,n),_AtlasSun.xyz));
+                        float shine = pow(alignment,68.);
                         float shore = exp(min(0.,h)*.28);
                         rgb = lerp(float3(.095,.205,.26),float3(.285,.43,.435),shore);
                         rgb = lerp(rgb,float3(.71,.8,.84),.13+.55*fresnel);
                         rgb += .12*waves.z+.09*chop.z+.045*grain.z+.045*fieldNoise.z+.39*shine*_AtlasSun.w;
                         rgb = lerp(rgb,float3(.73,.77,.68),.44*smoothstep(-.45,0.,h+.14*waves.x));
                         rgb*=DayTint();
+                        // A soft band of reflected sky around the bright wave crests.
+                        float glint=smoothstep(.74,1.,alignment);
+                        rgb+=float3(1.,.72,.24)*(.18*glint+.23*shine)*_AtlasTwilight.w;
                     }
                     else
                     {

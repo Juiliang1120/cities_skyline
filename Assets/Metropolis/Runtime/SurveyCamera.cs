@@ -39,7 +39,8 @@ namespace Metropolis.Foundation
         public void SetSky(Daylight light)
         {
             // Match the far limit of AerialPerspective for low viewing angles.
-            camera.backgroundColor=Color.Lerp(new Color32(42,62,86,255),new Color32(194,217,222,255),light.Strength);
+            var sky=light.Horizon;
+            camera.backgroundColor=new Color(sky.X,sky.Y,sky.Z);
         }
 
         public (Vector2 center,float range,float yaw,float pitch) View

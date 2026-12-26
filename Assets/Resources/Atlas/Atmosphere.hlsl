@@ -2,6 +2,7 @@
 #define METROPOLIS_ATMOSPHERE
 // Display-space palette shared by the district, traffic and terrain passes.
 float4 _AtlasSun; // xyz toward sun, w daylight fraction
+float4 _AtlasTwilight; // rgb horizon shared with camera, w golden light
 TEXTURE2D(_AtlasShade);
 SAMPLER(sampler_AtlasShade);
 TEXTURE2D(_AtlasDetail);
@@ -21,7 +22,8 @@ float ShadeAt(float2 p)
 float3 SunTint()
 {
     float warm=1.-smoothstep(.34,.72,_AtlasSun.y);
-    return lerp(float3(1.,1.,1.),float3(1.08,.93,.81),warm);
+    float3 sun=lerp(float3(1.,1.,1.),float3(1.08,.93,.81),warm);
+    return sun+float3(.235,.175,-.10)*_AtlasTwilight.w;
 }
 
 float3 DayTint()
@@ -52,14 +54,15 @@ float3 Leaves(float3 rgb,float3 p,float2 radial)
     float sun=saturate(dot(n,_AtlasSun.xyz));
     rgb*=1.+.52*clump.x+.32*leaf.y+.22*clump.z;
     rgb+=float3(.16,.15,.049)*max(0.,clump.y+leaf.z);
-    return rgb*DayTint()*lerp(.92,.66+.56*sun,_AtlasSun.w);
+    float3 lit=rgb*DayTint()*lerp(.92,.66+.56*sun,_AtlasSun.w);
+    return lit+float3(.072,.054,.009)*sun*sun*_AtlasTwilight.w;
 }
 
 float3 AerialPerspective(float3 rgb, float dist)
 {
     float air = 1.0-exp2(-max(0.,dist-120.)*.00042);
-    float3 horizon = lerp(float3(.165,.243,.337),float3(.76,.85,.87),_AtlasSun.w);
-    float3 sky = lerp(float3(.31,.47,.54)*DayTint(),horizon,smoothstep(1650.,4700.,dist));
+    float3 haze=lerp(float3(.31,.47,.54)*DayTint(),_AtlasTwilight.rgb,.44*_AtlasTwilight.w);
+    float3 sky = lerp(haze,_AtlasTwilight.rgb,smoothstep(1650.,4700.,dist));
     return lerp(rgb,sky,max(air,smoothstep(3400.,5100.,dist)));
 }
 #endif

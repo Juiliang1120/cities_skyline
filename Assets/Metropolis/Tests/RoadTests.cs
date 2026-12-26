@@ -36,6 +36,41 @@ namespace Metropolis.Foundation.Tests
             }
         }
 
+        [Test] public void GoldenLightPeaksOnOppositeSidesOfTheDay()
+        {
+            Daylight At(int hour,int minute=0) => new Daylight(hour*60+minute-Daylight.StartMinute);
+            var dawn=At(6,35);
+            var dusk=At(17,25);
+            Assert.Greater(dawn.Glow,.99f);
+            Assert.AreEqual(dawn.Glow,dusk.Glow,.0001f);
+            Assert.Greater(dawn.Direction.X,0);
+            Assert.Less(dusk.Direction.X,0);
+            Assert.Greater(dusk.Horizon.X,dusk.Horizon.Y);
+            Assert.Greater(dusk.Horizon.Y,dusk.Horizon.Z+.20f);
+            Assert.Greater(At(5,50).Glow,0);
+            Assert.Greater(At(18,10).Glow,0);
+            foreach(int hour in new[]{0,5,8,12,16,19,21})
+                Assert.AreEqual(0,At(hour).Glow);
+            Assert.AreEqual(new System.Numerics.Vector3(.76f,.85f,.87f),At(12).Horizon);
+            Assert.AreEqual(new System.Numerics.Vector3(.165f,.243f,.337f),At(21).Horizon);
+        }
+
+        [Test] public void TwilightIsContinuousAcrossFramesAndDayBoundaries()
+        {
+            var previous=new Daylight(0);
+            for(int i=1;i<=1440*4;i++)
+            {
+                var next=new Daylight(i*.25);
+                Assert.That(next.Glow,Is.InRange(0f,1f));
+                Assert.Less(Math.Abs(next.Glow-previous.Glow),.006f);
+                Assert.Less((next.Horizon-previous.Horizon).Length(),.009f);
+                previous=next;
+            }
+            var morning=new Daylight(1355);
+            Assert.AreEqual(morning.Horizon,new Daylight(1355+1440).Horizon);
+            Assert.AreEqual(morning.Glow,new Daylight(1355+1440).Glow);
+        }
+
         [TestCase(RoadKind.Street,2)]
         [TestCase(RoadKind.Boulevard,3)]
         public void StreetTreesAndShadowsRebuildWithTheirOriginalRows(RoadKind kind,int rows)

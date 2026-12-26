@@ -19,6 +19,7 @@ namespace Metropolis.Foundation
         readonly RenderTexture foliage,bridges;
         readonly CommandBuffer commands;
         static readonly int Sun=Shader.PropertyToID("_AtlasSun");
+        static readonly int Twilight=Shader.PropertyToID("_AtlasTwilight");
         static readonly int Detail=Shader.PropertyToID("_AtlasDetail");
         static readonly int Shade=Shader.PropertyToID("_AtlasShade");
         bool dirty=true, dark;
@@ -105,6 +106,8 @@ namespace Metropolis.Foundation
         {
             var d=light.Direction;
             Shader.SetGlobalVector(Sun,new Vector4(d.X,d.Y,d.Z,light.Strength));
+            var sky=light.Horizon;
+            Shader.SetGlobalVector(Twilight,new Vector4(sky.X,sky.Y,sky.Z,light.Glow));
             // Half a game minute moves an average crown a few centimetres.
             bool night=light.Strength==0;
             if(!dirty && night==dark && (night || (seconds>=last && seconds-last<.5)) &&

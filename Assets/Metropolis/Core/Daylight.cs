@@ -10,6 +10,14 @@ namespace Metropolis.Foundation
         public const int StartMinute = 480;
         public readonly Vector3 Direction;
         public readonly float Strength;
+        public readonly float Glow;
+        public readonly Vector3 Horizon;
+
+        static float Smooth(float value)
+        {
+            float t=Math.Clamp(value,0,1);
+            return t*t*(3-2*t);
+        }
 
         public Daylight(double seconds)
         {
@@ -19,8 +27,14 @@ namespace Metropolis.Foundation
             // diffuse moonlight instead of casting horizon-length silhouettes.
             Direction = Vector3.Normalize(new Vector3(-(float)Math.Sin(hour),
                 Math.Max(.44f,altitude),-.37f));
-            float twilight = Math.Clamp((altitude+.16f)/.58f,0,1);
-            Strength = twilight*twilight*(3-2*twilight);
+            Strength = Smooth((altitude+.16f)/.58f);
+
+            // Use the true altitude, before the shadow projection cap.
+            // Peak roughly 35 minutes after sunrise and before sunset.
+            Glow = Smooth((altitude+.16f)/.31f)*Smooth((.5f-altitude)/.35f);
+            var sky=Vector3.Lerp(new Vector3(.165f,.243f,.337f),new Vector3(.76f,.85f,.87f),Strength);
+            var gold=new Vector3(1f,.80f,.36f+.24f*Strength);
+            Horizon=Vector3.Lerp(sky,gold,Glow*.9f);
         }
     }
 }
