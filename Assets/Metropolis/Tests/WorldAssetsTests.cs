@@ -107,6 +107,7 @@ namespace Metropolis.Foundation.Tests
                 "clear","focus","pause","normal","fast","max","close","smaller","larger",
                 "slower","faster","motion","mapSettings" })
                 Assert.IsNotNull(root.Q<Button>(id),id);
+            Assert.AreEqual(SimulationClock.MaxSpeed+"×",root.Q<Button>("max").text);
             foreach(var id in new[]{"jade","tamsui","keelung"})
             {
                 var card=root.Q<Button>(id);
@@ -126,6 +127,7 @@ namespace Metropolis.Foundation.Tests
             Assert.IsNotNull(tree);
             Assert.IsNotNull(Resources.Load<StyleSheet>("Atlas/RoadTheme"));
             var dock=tree.CloneTree();
+            Assert.AreEqual(SimulationClock.MaxSpeed+"×",dock.Q<Button>("max").text);
             foreach(var id in new[]{"maps","road","demo","undo","redo","chain","upgrade","network","straight","curve","angle","grid","snap","raise","lower"})
                 Assert.IsNotNull(dock.Q<Button>(id),id);
             for(int i=0;i<4;i++)

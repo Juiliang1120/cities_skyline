@@ -376,7 +376,7 @@ namespace Metropolis.Foundation
             Active("pause",clock.Paused);
             Active("normal",!clock.Paused && clock.Speed==1);
             Active("fast",!clock.Paused && clock.Speed==2);
-            Active("max",!clock.Paused && clock.Speed==4);
+            Active("max",!clock.Paused && clock.Speed==SimulationClock.MaxSpeed);
             Active("lines",lines);
             tools["pause"].tooltip = clock.Paused ? L("Resume","繼續") : L("Pause","暫停");
         }

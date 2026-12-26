@@ -64,7 +64,7 @@
         <ui:Button name="pause" class="speed"><ui:VisualElement name="pauseArt" picking-mode="Ignore" class="art"/></ui:Button>
         <ui:Button name="normal" text="1×" class="number speed"/>
         <ui:Button name="fast" text="2×" class="number speed"/>
-        <ui:Button name="max" text="4×" class="number speed"/>
+        <ui:Button name="max" text="8×" class="number speed"/>
         <ui:Label name="time" class="number"/><ui:Label name="date"/>
       </ui:VisualElement>
       <ui:VisualElement class="row" name="seasonBlock"><ui:VisualElement name="sunArt" class="art" picking-mode="Ignore"/><ui:Label name="season"/></ui:VisualElement>

@@ -54,7 +54,7 @@
       <ui:Button name="pause" class="square" />
       <ui:Button name="normal" text="1×" class="number square"/>
       <ui:Button name="fast" text="2×" class="number square"/>
-      <ui:Button name="max" text="4×" class="number square"/>
+      <ui:Button name="max" text="8×" class="number square"/>
     </ui:VisualElement>
     <ui:VisualElement name="shade" class="fill">
       <ui:VisualElement name="sheet" class="panel">

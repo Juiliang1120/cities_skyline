@@ -5,7 +5,7 @@ namespace Metropolis.Foundation
     // One remainder unit is 1 / (Hz * 1,000,000) seconds of simulation time.
     public sealed class SimulationClock
     {
-        public const int Hz = 30, MaxSteps = 12;
+        public const int Hz = 30, MaxSteps = 12, MaxSpeed = 8;
         const long Unit = 1000000;
         long pending;
         public long Tick { get; private set; }
@@ -20,7 +20,7 @@ namespace Metropolis.Foundation
 
         public void SetSpeed(int speed)
         {
-            if (speed != 1 && speed != 2 && speed != 4) throw new ArgumentOutOfRangeException(nameof(speed));
+            if (speed != 1 && speed != 2 && speed != 4 && speed != MaxSpeed) throw new ArgumentOutOfRangeException(nameof(speed));
             Speed = speed;
             Paused = false;
         }

@@ -211,7 +211,7 @@ namespace Metropolis.Foundation
                 case "pause": clock.TogglePause(); break;
                 case "normal": clock.SetSpeed(1); break;
                 case "fast": clock.SetSpeed(2); break;
-                case "max": clock.SetSpeed(4); break;
+                case "max": clock.SetSpeed(SimulationClock.MaxSpeed); break;
                 case "lines": lines = !lines; land.Contours(lines); break;
                 case "home": if(traffic) TrafficView(); else orbit.Reset(); break;
                 case "focus":

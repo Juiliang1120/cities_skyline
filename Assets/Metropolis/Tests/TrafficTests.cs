@@ -344,8 +344,9 @@ namespace Metropolis.Foundation.Tests
             Assert.AreEqual(balance-600,net.Funds);
         }
 
-        [Test]
-        public void PauseAndFourTimesSpeedPreserveDeterministicState()
+        [TestCase(4)]
+        [TestCase(SimulationClock.MaxSpeed)]
+        public void PauseAndFastForwardPreserveDeterministicState(int speed)
         {
             var net=Flat();
             TrafficExample.Build(net);
@@ -356,9 +357,10 @@ namespace Metropolis.Foundation.Tests
             clock.TogglePause();
             clock.Advance(5000000);
             Assert.AreEqual(0,a.Count);
-            clock.SetSpeed(4);
+            clock.SetSpeed(speed);
             for(int i=0;i<300;i++) clock.Advance(50000);
-            Run(b,1800);
+            Assert.AreEqual(0,clock.Backlog);
+            Run(b,15*SimulationClock.Hz*speed);
             Assert.AreEqual(a.Count,b.Count); Assert.AreEqual(a.Completed,b.Completed);
             for(int i=0;i<TrafficSimulation.Capacity;i++)
             {

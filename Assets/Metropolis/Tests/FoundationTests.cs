@@ -106,6 +106,43 @@ namespace Metropolis.Foundation.Tests
             Assert.AreEqual(0d,c.Alpha);
         }
 
+        [TestCase(24)]
+        [TestCase(60)]
+        [TestCase(144)]
+        public void TopSpeedRunsAFullDayInThreeMinutes(int fps)
+        {
+            var clock = new SimulationClock();
+            clock.SetSpeed(SimulationClock.MaxSpeed);
+            long prior = 0;
+            for (long i = 1; i <= 180*fps; ++i)
+            {
+                long now = 1000000*i/fps;
+                clock.Advance(now-prior);
+                prior = now;
+            }
+            Assert.AreEqual(1440*SimulationClock.Hz,clock.Tick);
+            Assert.AreEqual(0,clock.Backlog);
+            Assert.AreEqual(0,clock.Alpha);
+        }
+
+        [Test]
+        public void FastForwardRecoversFromAStallWithoutSkippingTicks()
+        {
+            var clock = new SimulationClock();
+            clock.Advance(50000);
+            clock.TogglePause();
+            clock.SetSpeed(SimulationClock.MaxSpeed);
+            Assert.AreEqual(12,clock.Advance(250000));
+            Assert.AreEqual(48,clock.Backlog);
+            for(int i=0;i<7;i++) clock.Advance(16667);
+            Assert.AreEqual(0,clock.Backlog);
+            Assert.AreEqual(89,clock.Tick);
+            clock.SetSpeed(1);
+            clock.Advance(20000);
+            Assert.AreEqual(90,clock.Tick);
+            Assert.AreEqual(.10056,clock.Alpha,1e-6);
+        }
+
         [Test]
         public void PauseAndSpeedPreserveFractionalProgress()
         {
@@ -258,8 +295,8 @@ namespace Metropolis.Foundation.Tests
             var funds=jade.Roads.Funds;
             Assert.IsTrue(jade.Roads.Undo());
             jade.Traffic.Synchronize();
-            jade.Clock.SetSpeed(4);
-            for(int i=0;i<50;i++) jade.Clock.Advance(100000);
+            jade.Clock.SetSpeed(SimulationClock.MaxSpeed);
+            for(int i=0;i<100;i++) jade.Clock.Advance(50000);
             int cars=jade.Traffic.Count;
             Assert.Greater(cars,0);
             var tamsui=atlas.Open(CityMap.Tamsui);
@@ -270,8 +307,8 @@ namespace Metropolis.Foundation.Tests
                 Assert.AreSame(tamsui,atlas.Open(CityMap.Tamsui));
                 Assert.AreSame(jade,atlas.Open(CityMap.JadeInlet));
             }
-            Assert.AreEqual(600,jade.Clock.Tick);
-            Assert.AreEqual(4,jade.Clock.Speed);
+            Assert.AreEqual(1200,jade.Clock.Tick);
+            Assert.AreEqual(8,jade.Clock.Speed);
             Assert.AreEqual(cars,jade.Traffic.Count);
             Assert.AreEqual(60,atlas.Open(CityMap.Keelung).Clock.Tick);
             Assert.IsTrue(tamsui.Clock.Paused);
